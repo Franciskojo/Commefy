@@ -1,27 +1,77 @@
 import React from "react";
+import { redirect } from "next/navigation";
 import { platformCollection } from "@/lib/db/collections";
 import { tenantDb } from "@/lib/db/scoped";
-import { getTenantSubscription, DEFAULT_PLANS } from "@/features/subscriptions/service";
+import {
+  getTenantSubscription,
+  DEFAULT_PLANS,
+  activatePaidSubscription,
+} from "@/features/subscriptions/service";
+import { getPaymentProvider } from "@/lib/payments/factory";
+import { getEnv } from "@/lib/env";
 import { formatMoney } from "@/lib/money";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Sparkles, Check, Zap } from "lucide-react";
+import { Sparkles, Check, CheckCircle2, AlertCircle } from "lucide-react";
+import { upgradeSubscriptionPlanAction } from "./actions";
 
 export default async function TenantAdminBillingPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ tenantSlug: string }>;
+  searchParams: Promise<{
+    reference?: string;
+    trxref?: string;
+    planId?: string;
+    upgraded?: string;
+    error?: string;
+  }>;
 }) {
   const { tenantSlug } = await params;
+  const query = await searchParams;
   const tenantsCol = await platformCollection("tenants");
   const tenant = await tenantsCol.findOne({ slug: tenantSlug });
   if (!tenant) return null;
 
+  const env = getEnv();
+  const callbackRef = query.reference || query.trxref;
+
+  // Verify Paystack subscription payment on redirect callback
+  if (callbackRef && query.planId && env.PAYSTACK_SECRET_KEY) {
+    const paystack = getPaymentProvider("paystack");
+    const verifyRes = await paystack.verify(
+      {
+        secretKey: env.PAYSTACK_SECRET_KEY,
+        mode: env.PAYSTACK_SECRET_KEY.startsWith("sk_live_") ? "live" : "test",
+      },
+      callbackRef,
+    );
+
+    if (verifyRes.verified && verifyRes.status === "succeeded") {
+      const activated = await activatePaidSubscription({
+        tenantId: tenant._id,
+        planId: query.planId,
+        provider: "paystack",
+        reference: callbackRef,
+        amountPaid: verifyRes.amount,
+        currency: verifyRes.currency,
+      });
+      const matchedPlan = DEFAULT_PLANS.find((p) => p._id === activated.planId);
+      redirect(
+        `/admin/${tenantSlug}/billing?upgraded=${encodeURIComponent(matchedPlan?.name || activated.planId)}`,
+      );
+    } else {
+      redirect(
+        `/admin/${tenantSlug}/billing?error=${encodeURIComponent("Paystack payment could not be verified.")}`,
+      );
+    }
+  }
+
   const db = await tenantDb(tenant._id);
   const { subscription, plan } = await getTenantSubscription(tenant._id);
 
-  // Current resource counts
   const [productCount, staffCount] = await Promise.all([
     db.products.countDocuments({ status: { $ne: "archived" } }),
     db.memberships.countDocuments({ status: { $in: ["active", "invited"] } }),
@@ -35,14 +85,30 @@ export default async function TenantAdminBillingPage({
   const staffPercent =
     staffLimit === -1 ? 0 : Math.min(100, Math.round((staffCount / staffLimit) * 100));
 
+  const usesPaystackBilling = Boolean(env.PAYSTACK_SECRET_KEY);
+
   return (
     <div className="max-w-4xl space-y-8">
       <div>
-        <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">SaaS Subscription & Limits</h1>
+        <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">SaaS Subscription &amp; Limits</h1>
         <p className="text-sm text-slate-500 mt-1">
-          Monitor your plan limits, billing renewal status, and feature entitlements.
+          Monitor your plan limits, Paystack billing status, and feature entitlements.
         </p>
       </div>
+
+      {query.upgraded && (
+        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center gap-3 text-emerald-900 text-sm font-medium">
+          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+          <span>Your store is now subscribed to the <strong>{query.upgraded}</strong> plan!</span>
+        </div>
+      )}
+
+      {query.error && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 flex items-center gap-3 text-rose-800 text-sm font-medium">
+          <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+          <span>{query.error}</span>
+        </div>
+      )}
 
       {/* Current Plan Overview Card */}
       <Card className="bg-gradient-to-br from-indigo-900 to-slate-900 text-white border-0 shadow-xl overflow-hidden relative">
@@ -53,7 +119,7 @@ export default async function TenantAdminBillingPage({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-indigo-300">
-                Active Subscription
+                Active Subscription ({subscription.provider.toUpperCase()})
               </span>
               <h2 className="text-3xl font-black mt-1 text-white">{plan.name} Plan</h2>
             </div>
@@ -67,7 +133,6 @@ export default async function TenantAdminBillingPage({
 
           {/* Usage Limit Bars */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-6 border-t border-white/10">
-            {/* Products bar */}
             <div className="space-y-2">
               <div className="flex justify-between text-xs font-semibold">
                 <span className="text-slate-300">Catalog Capacity</span>
@@ -85,7 +150,6 @@ export default async function TenantAdminBillingPage({
               </div>
             </div>
 
-            {/* Staff bar */}
             <div className="space-y-2">
               <div className="flex justify-between text-xs font-semibold">
                 <span className="text-slate-300">Team Seats</span>
@@ -145,13 +209,23 @@ export default async function TenantAdminBillingPage({
                 </div>
 
                 <div className="pt-6 mt-4 border-t border-slate-100">
-                  <Button
-                    variant={isCurrent ? "outline" : "primary"}
-                    disabled={isCurrent}
-                    className="w-full text-xs font-semibold"
-                  >
-                    {isCurrent ? "Active Plan" : "Upgrade Plan"}
-                  </Button>
+                  {isCurrent ? (
+                    <Button variant="outline" disabled className="w-full text-xs font-semibold">
+                      Active Plan
+                    </Button>
+                  ) : (
+                    <form action={upgradeSubscriptionPlanAction}>
+                      <input type="hidden" name="tenantSlug" value={tenantSlug} />
+                      <input type="hidden" name="planId" value={p._id} />
+                      <Button type="submit" variant="primary" className="w-full text-xs font-semibold">
+                        {p.priceMonthly === 0
+                          ? "Switch to Free"
+                          : usesPaystackBilling
+                            ? "Pay with Paystack"
+                            : "Upgrade Plan"}
+                      </Button>
+                    </form>
+                  )}
                 </div>
               </Card>
             );

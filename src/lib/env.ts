@@ -89,7 +89,11 @@ const schema = z
     PAYMENTS_ALLOW_MOCK: bool.optional(),
     MOCK_PAYMENT_SECRET: z.string().min(16).default("mock_payment_hmac_secret_key_32_chars_dev"),
 
-    BILLING_PROVIDER: z.enum(["manual", "stripe"]).default("manual"),
+    /** Optional platform-default / SaaS billing Paystack keys */
+    PAYSTACK_PUBLIC_KEY: z.string().optional(),
+    PAYSTACK_SECRET_KEY: z.string().optional(),
+
+    BILLING_PROVIDER: z.enum(["manual", "paystack", "stripe"]).default("manual"),
     STRIPE_BILLING_SECRET_KEY: z.string().optional(),
     STRIPE_BILLING_WEBHOOK_SECRET: z.string().optional(),
 
@@ -109,6 +113,9 @@ const schema = z
       for (const k of ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"] as const) {
         if (!env[k]) ctx.addIssue({ code: "custom", path: [k], message: "required when STORAGE_PROVIDER=cloudinary" });
       }
+    }
+    if (env.BILLING_PROVIDER === "paystack" && !env.PAYSTACK_SECRET_KEY) {
+      ctx.addIssue({ code: "custom", path: ["PAYSTACK_SECRET_KEY"], message: "required when BILLING_PROVIDER=paystack" });
     }
     if (env.BILLING_PROVIDER === "stripe") {
       for (const k of ["STRIPE_BILLING_SECRET_KEY", "STRIPE_BILLING_WEBHOOK_SECRET"] as const) {

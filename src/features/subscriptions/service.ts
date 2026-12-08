@@ -159,3 +159,99 @@ export async function hasFeatureEntitlement(
   const { plan } = await getTenantSubscription(tenantId);
   return plan.features[feature] ?? false;
 }
+
+export async function activatePaidSubscription(params: {
+  tenantId: ObjectId;
+  planId: string;
+  provider: "manual" | "paystack" | "stripe";
+  reference?: string;
+  amountPaid?: number;
+  currency?: SubscriptionPlanDoc["currency"];
+}): Promise<SubscriptionDoc> {
+  await ensureDefaultPlans();
+  const plansCol = await platformCollection("subscriptionPlans");
+  const plan =
+    (await plansCol.findOne({ _id: params.planId })) ||
+    DEFAULT_PLANS.find((p) => p._id === params.planId);
+  if (!plan) {
+    throw Errors.notFound(`Subscription plan "${params.planId}" not found`);
+  }
+
+  const rawSubs = await rawTenantCollection("subscriptions");
+  const rawInvoices = await rawTenantCollection("invoices");
+  const now = new Date();
+  const periodEnd = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+  const { ObjectId: MongoObjectId } = await import("mongodb");
+
+  let existing = await rawSubs.findOne({ tenantId: params.tenantId });
+
+  // Idempotency check if invoice for this Paystack reference was already recorded
+  if (params.reference) {
+    const existingInv = await rawInvoices.findOne({
+      tenantId: params.tenantId,
+      providerInvoiceId: params.reference,
+    });
+    if (existingInv && existing) {
+      return existing;
+    }
+  }
+
+  if (existing) {
+    await rawSubs.updateOne(
+      { _id: existing._id },
+      {
+        $set: {
+          planId: plan._id,
+          status: "active",
+          provider: params.provider,
+          currentPeriodStart: now,
+          currentPeriodEnd: periodEnd,
+          cancelAtPeriodEnd: false,
+          ...(params.reference ? { providerSubscriptionId: params.reference } : {}),
+          updatedAt: now,
+        },
+      },
+    );
+    existing = (await rawSubs.findOne({ _id: existing._id }))!;
+  } else {
+    const newSub: SubscriptionDoc = {
+      _id: new MongoObjectId(),
+      tenantId: params.tenantId,
+      planId: plan._id,
+      status: "active",
+      interval: "month",
+      provider: params.provider,
+      currentPeriodStart: now,
+      currentPeriodEnd: periodEnd,
+      cancelAtPeriodEnd: false,
+      ...(params.reference ? { providerSubscriptionId: params.reference } : {}),
+      createdAt: now,
+      updatedAt: now,
+    };
+    await rawSubs.insertOne(newSub);
+    existing = newSub;
+  }
+
+  if (plan.priceMonthly > 0) {
+    await rawInvoices.insertOne({
+      _id: new MongoObjectId(),
+      tenantId: params.tenantId,
+      subscriptionId: existing._id,
+      number: `INV-${now.getFullYear()}-${String(Date.now()).slice(-6)}`,
+      planId: plan._id,
+      amount: params.amountPaid ?? plan.priceMonthly,
+      currency: params.currency ?? plan.currency,
+      status: "paid",
+      periodStart: now,
+      periodEnd,
+      provider: params.provider,
+      providerInvoiceId: params.reference,
+      test: params.provider === "manual",
+      paidAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  return existing;
+}

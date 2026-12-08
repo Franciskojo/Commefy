@@ -143,7 +143,7 @@ export interface SubscriptionDoc extends Timestamps, TenantOwned {
   planId: string;
   status: SubscriptionStatus;
   interval: "month" | "year";
-  provider: "manual" | "stripe";
+  provider: "manual" | "paystack" | "stripe";
   currentPeriodStart: Date;
   currentPeriodEnd: Date;
   trialEndsAt?: Date;
@@ -165,7 +165,7 @@ export interface InvoiceDoc extends Timestamps, TenantOwned {
   status: "draft" | "open" | "paid" | "void" | "uncollectible";
   periodStart: Date;
   periodEnd: Date;
-  provider: "manual" | "stripe";
+  provider: "manual" | "paystack" | "stripe";
   providerInvoiceId?: string;
   test: boolean;
   paidAt?: Date;
@@ -199,7 +199,7 @@ export interface AuditLogDoc {
 
 export interface WebhookEventDoc {
   _id: ObjectId;
-  provider: "paystack" | "stripe" | "mock" | "stripe_billing";
+  provider: "paystack" | "stripe" | "mock" | "paystack_billing" | "stripe_billing";
   scope: "store" | "billing";
   tenantId?: ObjectId;
   eventId: string;

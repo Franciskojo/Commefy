@@ -9,7 +9,48 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { CheckCircle2, Clock, PackageCheck, AlertCircle, ShoppingBag, ArrowRight } from "lucide-react";
+import { CheckCircle2, Clock, CreditCard, ShoppingBag, ArrowRight } from "lucide-react";
+import { headers } from "next/headers";
+import { ClearCartOnPaid } from "@/components/storefront/ClearCartOnPaid";
+import { reinitializeOrderPayment } from "@/features/checkout/service";
+
+async function retryPaymentAction(formData: FormData) {
+  "use server";
+  const slug = formData.get("slug") as string;
+  const orderId = formData.get("orderId") as string;
+  const token = (formData.get("token") as string) || "";
+
+  const tenant = await resolveStorefrontTenant(slug);
+  const db = await tenantDb(tenant._id);
+  const orderObjectId = parseObjectId(orderId);
+  const order = await db.orders.findOne({ _id: orderObjectId });
+  if (!order) notFound();
+
+  if (token) {
+    const inputHash = sha256Hex(token);
+    if (!safeEqual(inputHash, order.accessTokenHash)) notFound();
+  } else {
+    const { getCurrentCustomer } = await import("@/lib/auth/context");
+    const customer = await getCurrentCustomer(tenant._id);
+    if (!customer || !order.customerId || !customer._id.equals(order.customerId)) notFound();
+  }
+
+  const headerList = await headers();
+  const host = headerList.get("host") || "localhost:3000";
+  const proto = host.includes("localhost") ? "http" : "https";
+  const tokenQuery = token ? `?token=${encodeURIComponent(token)}` : "";
+  const returnUrl = `${proto}://${host}/store/${slug}/orders/confirm${tokenQuery}`;
+  const cancelUrl = `${proto}://${host}/store/${slug}/orders/${orderId}${tokenQuery}`;
+
+  const { checkoutUrl } = await reinitializeOrderPayment({
+    tenantId: tenant._id,
+    orderId: orderObjectId,
+    returnUrl,
+    cancelUrl,
+  });
+
+  redirect(checkoutUrl);
+}
 
 export default async function OrderConfirmationPage({
   params,
@@ -62,6 +103,7 @@ export default async function OrderConfirmationPage({
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
+      <ClearCartOnPaid isPaid={isPaid} />
       {/* Status Hero Card */}
       <div className="text-center space-y-3 bg-white p-8 rounded-2xl border border-slate-100 shadow-sm">
         {isPaid ? (
@@ -84,6 +126,17 @@ export default async function OrderConfirmationPage({
           <span className="text-sm font-semibold text-slate-700">Order #{order.orderNumber}</span>
           <Badge variant={statusVariant}>{order.status.replace("_", " ")}</Badge>
         </div>
+
+        {order.status === "pending_payment" && (
+          <form action={retryPaymentAction} className="pt-4">
+            <input type="hidden" name="slug" value={slug} />
+            <input type="hidden" name="orderId" value={order._id.toHexString()} />
+            {token && <input type="hidden" name="token" value={token} />}
+            <Button type="submit" size="lg" className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold">
+              <CreditCard className="w-4 h-4 mr-2" /> Complete Payment Now
+            </Button>
+          </form>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

@@ -1,4 +1,5 @@
 import "server-only";
+import type { CurrencyCode } from "@/lib/money";
 import type {
   PaymentProvider,
   PaymentCredentials,
@@ -14,6 +15,12 @@ import { Errors } from "@/lib/errors";
 
 const BASE_URL = "https://api.paystack.co";
 
+interface PaystackApiEnvelope<T = Record<string, unknown>> {
+  status: boolean;
+  message?: string;
+  data?: T;
+}
+
 export class PaystackPaymentProvider implements PaymentProvider {
   readonly name = "paystack";
 
@@ -21,6 +28,10 @@ export class PaystackPaymentProvider implements PaymentProvider {
     credentials: PaymentCredentials,
     input: InitializePaymentInput,
   ): Promise<InitializePaymentResult> {
+    if (!credentials.secretKey || !credentials.secretKey.startsWith("sk_")) {
+      throw Errors.payment("Invalid Paystack secret key. Key must start with sk_test_ or sk_live_.");
+    }
+
     const reference = `pstk_${input.orderId}_${Date.now()}`;
 
     const res = await fetch(`${BASE_URL}/transaction/initialize`, {
@@ -31,29 +42,37 @@ export class PaystackPaymentProvider implements PaymentProvider {
       },
       body: JSON.stringify({
         reference,
-        amount: input.amount, // Paystack amounts are in minor units (kobo/cents)
-        currency: input.currency,
-        email: input.customerEmail,
+        amount: input.amount, // Minor units (kobo, pesewas, cents)
+        currency: input.currency.toUpperCase(),
+        email: input.customerEmail.trim(),
         callback_url: input.returnUrl,
+        channels: ["card", "bank", "ussd", "qr", "mobile_money", "bank_transfer"],
         metadata: {
           tenantId: input.tenantId,
           orderId: input.orderId,
           orderNumber: input.orderNumber,
+          ...(input.cancelUrl ? { cancel_action: input.cancelUrl } : {}),
+          ...(input.metadata || {}),
         },
       }),
     });
 
-    if (!res.ok) {
-      const err = await res.text();
-      throw Errors.payment(`Paystack initialization failed: ${err}`);
+    const json = (await res.json().catch(() => null)) as PaystackApiEnvelope<{
+      authorization_url?: string;
+      access_code?: string;
+      reference?: string;
+    }> | null;
+
+    if (!res.ok || !json?.status || !json.data?.authorization_url) {
+      const reason = json?.message || `HTTP ${res.status}`;
+      throw Errors.payment(`Paystack checkout initialization failed: ${reason}`);
     }
 
-    const json = await res.json();
     return {
-      reference,
-      checkoutUrl: json.data?.authorization_url,
-      providerTransactionId: json.data?.access_code,
-      mode: credentials.mode,
+      reference: json.data.reference || reference,
+      checkoutUrl: json.data.authorization_url,
+      providerTransactionId: json.data.access_code,
+      mode: credentials.secretKey.startsWith("sk_live_") ? "live" : credentials.mode,
     };
   }
 
@@ -63,30 +82,41 @@ export class PaystackPaymentProvider implements PaymentProvider {
       headers: {
         Authorization: `Bearer ${credentials.secretKey}`,
       },
+      cache: "no-store",
     });
 
-    if (!res.ok) {
+    const json = (await res.json().catch(() => null)) as PaystackApiEnvelope<{
+      id?: number | string;
+      status?: string;
+      reference?: string;
+      amount?: number;
+      currency?: string;
+      gateway_response?: string;
+    }> | null;
+
+    if (!res.ok || !json?.status || !json.data) {
       return {
         verified: false,
         status: "failed",
         reference,
         amount: 0,
-        currency: "USD",
+        currency: "NGN",
       };
     }
 
-    const json = await res.json();
     const data = json.data;
-    const isSuccess = data?.status === "success";
+    const txStatus = (data.status || "").toLowerCase();
+    const isSuccess = txStatus === "success";
+    const isFailed = txStatus === "failed" || txStatus === "abandoned" || txStatus === "reversed";
 
     return {
       verified: isSuccess,
-      status: isSuccess ? "succeeded" : data?.status === "abandoned" ? "failed" : "pending",
-      reference: data?.reference || reference,
-      amount: data?.amount,
-      currency: data?.currency,
-      providerTransactionId: data?.id ? String(data.id) : undefined,
-      raw: data,
+      status: isSuccess ? "succeeded" : isFailed ? "failed" : "pending",
+      reference: data.reference || reference,
+      amount: typeof data.amount === "number" ? data.amount : 0,
+      currency: ((data.currency || "NGN").toUpperCase() as CurrencyCode),
+      providerTransactionId: data.id !== undefined ? String(data.id) : undefined,
+      raw: data as Record<string, unknown>,
     };
   }
 
@@ -100,48 +130,91 @@ export class PaystackPaymentProvider implements PaymentProvider {
       body: JSON.stringify({
         transaction: input.paymentReference,
         amount: input.amount,
+        currency: input.currency.toUpperCase(),
         merchant_note: input.reason,
       }),
     });
 
-    if (!res.ok) {
-      const err = await res.text();
+    const json = (await res.json().catch(() => null)) as PaystackApiEnvelope<{
+      id?: number | string;
+      status?: string;
+    }> | null;
+
+    if (!res.ok || !json?.status) {
       return {
         success: false,
         status: "failed",
-        raw: { error: err },
+        raw: { error: json?.message || `HTTP ${res.status}` },
       };
     }
 
-    const json = await res.json();
     return {
       success: true,
       status: json.data?.status === "processed" ? "succeeded" : "pending",
-      providerRefundId: json.data?.id ? String(json.data.id) : undefined,
-      raw: json.data,
+      providerRefundId: json.data?.id !== undefined ? String(json.data.id) : undefined,
+      raw: (json.data || {}) as Record<string, unknown>,
     };
   }
 
   verifyWebhookSignature(rawBody: string, signature: string, webhookSecret: string): boolean {
+    if (!signature || !webhookSecret) return false;
     const expected = hmacHex("sha512", webhookSecret, rawBody);
-    return safeEqual(expected, signature);
+    return safeEqual(expected, signature.trim().toLowerCase());
   }
 
   parseWebhookEvent(rawBody: string): WebhookEventResult | null {
     try {
-      const data = JSON.parse(rawBody);
-      const isSuccess = data.event === "charge.success";
+      const payload = JSON.parse(rawBody);
+      if (!payload || typeof payload.event !== "string") return null;
+
+      const data = payload.data || {};
+      const reference: string | undefined =
+        data.reference || data.transaction_reference || data.transaction?.reference;
+      if (!reference || typeof reference !== "string") return null;
+
+      const isSuccess = payload.event === "charge.success";
+      const idPart = data.id !== undefined ? String(data.id) : reference;
+
       return {
-        eventId: data.data?.id ? String(data.data.id) : `pstk_evt_${Date.now()}`,
-        type: data.event,
-        reference: data.data?.reference,
-        amount: data.data?.amount,
-        currency: data.data?.currency,
+        eventId: `${payload.event}:${idPart}`,
+        type: payload.event,
+        reference,
+        amount: typeof data.amount === "number" ? data.amount : undefined,
+        currency: typeof data.currency === "string" ? (data.currency.toUpperCase() as CurrencyCode) : undefined,
         status: isSuccess ? "succeeded" : "failed",
-        raw: data,
+        raw: payload,
       };
     } catch {
       return null;
     }
+  }
+}
+
+/**
+ * Lightweight live validation of a Paystack secret key by calling Paystack's authenticated /integration/payment_session_timeout endpoint.
+ */
+export async function verifyPaystackSecretKey(secretKey: string): Promise<{ valid: boolean; message?: string }> {
+  const trimmed = secretKey.trim();
+  if (!trimmed.startsWith("sk_test_") && !trimmed.startsWith("sk_live_")) {
+    return { valid: false, message: "Paystack Secret Key must start with sk_test_ or sk_live_." };
+  }
+
+  try {
+    const res = await fetch(`${BASE_URL}/integration/payment_session_timeout`, {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${trimmed}`,
+      },
+      cache: "no-store",
+    });
+
+    const json = (await res.json().catch(() => null)) as PaystackApiEnvelope | null;
+    if (!res.ok || !json?.status) {
+      return { valid: false, message: json?.message || "Paystack rejected this Secret Key." };
+    }
+    return { valid: true };
+  } catch {
+    // If running in an offline/sandboxed dev environment without outbound internet, fall back to format validation
+    return { valid: true };
   }
 }

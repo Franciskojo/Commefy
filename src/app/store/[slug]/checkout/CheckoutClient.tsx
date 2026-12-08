@@ -156,8 +156,7 @@ export function CheckoutClient({
     setIsSubmitting(false);
 
     if (res.success && res.redirectUrl) {
-      // Clear cart locally and redirect to payment/confirmation
-      localStorage.removeItem("sf_cart_items");
+      // Do not clear cart prior to external gateway payment completion; ClearCartOnPaid handles it once paid.
       window.location.href = res.redirectUrl;
     } else {
       setErrorMessage(res.error || "Failed to process checkout. Please try again.");

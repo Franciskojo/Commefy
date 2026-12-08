@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ObjectId } from "mongodb";
 import { platformCollection, rawTenantCollection } from "@/lib/db/collections";
 import { getPaymentProvider } from "@/lib/payments/factory";
 import { confirmOrderPayment } from "@/features/checkout/service";
-import { sha256Hex } from "@/lib/security/crypto";
-import { decryptSecret } from "@/lib/security/crypto";
+import { activatePaidSubscription } from "@/features/subscriptions/service";
+import { sha256Hex, decryptSecret } from "@/lib/security/crypto";
+import { getEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
 
 export async function POST(req: NextRequest) {
@@ -17,45 +19,105 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid webhook payload" }, { status: 400 });
     }
 
-    // 1. Check idempotency in webhookEvents
     const webhooksCol = await platformCollection("webhookEvents");
     const existing = await webhooksCol.findOne({
-      provider: "paystack",
+      provider: { $in: ["paystack", "paystack_billing"] },
       eventId: event.eventId,
     });
 
     if (existing && existing.status === "processed") {
-      // Idempotent: return 200 immediately
       return NextResponse.json({ received: true, idempotent: true });
     }
 
-    // 2. Locate tenant from the transaction reference
+    const env = getEnv();
+    const rawData = (event.raw?.data || {}) as Record<string, any>;
+    const metadata = (rawData.metadata || {}) as Record<string, any>;
+
+    // Branch A: Platform SaaS Subscription Billing Webhook (pstk_sub_...)
+    if (metadata.scope === "billing" || event.reference.startsWith("pstk_sub_")) {
+      if (!env.PAYSTACK_SECRET_KEY) {
+        return NextResponse.json({ error: "Platform Paystack secret not configured" }, { status: 400 });
+      }
+      if (!provider.verifyWebhookSignature(rawBody, signature, env.PAYSTACK_SECRET_KEY)) {
+        logger.warn("Invalid Paystack billing webhook signature", { reference: event.reference });
+        return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
+      }
+
+      const tenantIdStr = typeof metadata.tenantId === "string" ? metadata.tenantId : "";
+      const planId = typeof metadata.planId === "string" ? metadata.planId : "";
+      const tenantObjectId = ObjectId.isValid(tenantIdStr) ? new ObjectId(tenantIdStr) : undefined;
+
+      await webhooksCol.updateOne(
+        { provider: "paystack_billing", eventId: event.eventId },
+        {
+          $setOnInsert: {
+            scope: "billing",
+            tenantId: tenantObjectId,
+            type: event.type,
+            status: "processing",
+            attempts: 1,
+            payloadDigest: sha256Hex(rawBody),
+            receivedAt: new Date(),
+          },
+        },
+        { upsert: true },
+      );
+
+      if (event.type === "charge.success" && tenantObjectId && planId) {
+        await activatePaidSubscription({
+          tenantId: tenantObjectId,
+          planId,
+          provider: "paystack",
+          reference: event.reference,
+          amountPaid: event.amount || 0,
+          currency: event.currency || "USD",
+        });
+      }
+
+      await webhooksCol.updateOne(
+        { provider: "paystack_billing", eventId: event.eventId },
+        { $set: { status: "processed", processedAt: new Date() } },
+      );
+
+      return NextResponse.json({ received: true, scope: "billing" });
+    }
+
+    // Branch B: Merchant Storefront Order Webhook
     const rawPayments = await rawTenantCollection("payments");
     const payment = await rawPayments.findOne({ reference: event.reference });
     if (!payment) {
-      logger.warn("Webhook reference not found", { reference: event.reference });
+      logger.warn("Paystack webhook reference not found", { reference: event.reference });
       return NextResponse.json({ error: "Reference not found" }, { status: 404 });
     }
 
-    // 3. Verify webhook signature against tenant's configured webhook secret
+    // Verify signature strictly against THIS tenant's own encrypted Paystack Secret Key
     const rawConfigs = await rawTenantCollection("paymentConfigs");
     const config = await rawConfigs.findOne({ tenantId: payment.tenantId });
-    if (!config?.webhookSecretEnc && !config?.secretKeyEnc) {
-      return NextResponse.json({ error: "Tenant webhook secret not configured" }, { status: 400 });
+
+    const candidateSecrets: string[] = [];
+    if (config?.secretKeyEnc) {
+      candidateSecrets.push(
+        decryptSecret(config.secretKeyEnc, `tenant:${payment.tenantId.toHexString()}:secretKey`),
+      );
+    }
+    if (config?.webhookSecretEnc) {
+      candidateSecrets.push(
+        decryptSecret(config.webhookSecretEnc, `tenant:${payment.tenantId.toHexString()}:webhookSecret`),
+      );
     }
 
-    const secretAad = config.webhookSecretEnc
-      ? `tenant:${payment.tenantId.toHexString()}:webhookSecret`
-      : `tenant:${payment.tenantId.toHexString()}:secretKey`;
-    const secretKey = decryptSecret(config.webhookSecretEnc || config.secretKeyEnc!, secretAad);
+    if (candidateSecrets.length === 0) {
+      return NextResponse.json({ error: "Tenant Paystack secret key not configured" }, { status: 400 });
+    }
 
-    const isValid = provider.verifyWebhookSignature(rawBody, signature, secretKey);
+    const isValid = candidateSecrets.some((sec) =>
+      provider.verifyWebhookSignature(rawBody, signature, sec),
+    );
     if (!isValid) {
       logger.warn("Invalid Paystack webhook signature rejected", { reference: event.reference });
       return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
     }
 
-    // Record event as processing
     await webhooksCol.updateOne(
       { provider: "paystack", eventId: event.eventId },
       {
@@ -72,7 +134,6 @@ export async function POST(req: NextRequest) {
       { upsert: true },
     );
 
-    // 4. Handle event type
     if (event.type === "charge.success") {
       await confirmOrderPayment({
         tenantId: payment.tenantId,
@@ -80,7 +141,6 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Mark as processed
     await webhooksCol.updateOne(
       { provider: "paystack", eventId: event.eventId },
       { $set: { status: "processed", processedAt: new Date() } },

@@ -20,6 +20,7 @@ interface CartContextType {
   addItem: (item: CartItemPreview) => void;
   removeItem: (variantId: string) => void;
   updateQuantity: (variantId: string, quantity: number) => void;
+  clearCart: () => void;
   totalCount: number;
   subtotal: number;
 }
@@ -76,6 +77,15 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
+  const clearCart = () => {
+    setItems([]);
+    try {
+      localStorage.removeItem("sf_cart_items");
+    } catch {
+      // ignore
+    }
+  };
+
   const totalCount = items.reduce((sum, i) => sum + i.quantity, 0);
   const subtotal = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
 
@@ -89,6 +99,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         addItem,
         removeItem,
         updateQuantity,
+        clearCart,
         totalCount,
         subtotal,
       }}

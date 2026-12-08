@@ -155,8 +155,8 @@ export async function createCheckoutOrder(input: CreateOrderInput): Promise<{
 
   // 5. Initialize payment with the provider
   let checkoutUrl: string | undefined;
+  const returnUrlWithToken = `${input.returnUrl}${input.returnUrl.includes("?") ? "&" : "?"}token=${accessToken}`;
   try {
-    const returnUrlWithToken = `${input.returnUrl}${input.returnUrl.includes("?") ? "&" : "?"}token=${accessToken}`;
     const initRes = await provider.initialize(credentials, {
       tenantId: input.tenantId.toHexString(),
       orderId: orderId.toHexString(),
@@ -171,22 +171,62 @@ export async function createCheckoutOrder(input: CreateOrderInput): Promise<{
 
     checkoutUrl = initRes.checkoutUrl;
 
-    if (initRes.reference !== initialReference) {
-      // Update reference if provider generated its own
-      await db.orders.updateOne(
-        { _id: orderId },
-        { $set: { "payment.reference": initRes.reference } },
-      );
-      await db.payments.updateOne(
-        { _id: paymentId },
-        { $set: { reference: initRes.reference, checkoutUrl: initRes.checkoutUrl } },
-      );
-      orderDoc.payment.reference = initRes.reference;
-      paymentDoc.reference = initRes.reference;
-    }
+    await db.orders.updateOne(
+      { _id: orderId },
+      { $set: { "payment.reference": initRes.reference } },
+    );
+    await db.payments.updateOne(
+      { _id: paymentId },
+      {
+        $set: {
+          reference: initRes.reference,
+          checkoutUrl: initRes.checkoutUrl,
+          providerTransactionId: initRes.providerTransactionId,
+        },
+      },
+    );
+    orderDoc.payment.reference = initRes.reference;
+    paymentDoc.reference = initRes.reference;
   } catch (err) {
-    // Log and leave order in pending_payment so user can retry payment
-    console.error("Payment initialization warning:", err);
+    // Roll back held inventory & mark uninitialized order cancelled so shopper can fix & retry cleanly
+    await withTransaction(async (session) => {
+      const reservationItems = quote.items.map((i) => ({
+        productId: i.productId,
+        variantId: i.variantId,
+        quantity: i.quantity,
+      }));
+      await releaseInventory(session, input.tenantId, reservationItems, orderId);
+      const rawOrders = await rawTenantCollection("orders");
+      const rawPayments = await rawTenantCollection("payments");
+      const now = new Date();
+      await rawPayments.updateOne(
+        { _id: paymentId },
+        {
+          $set: {
+            status: "failed",
+            failureReason: err instanceof Error ? err.message : "Initialization failed",
+            updatedAt: now,
+          },
+        },
+        { session },
+      );
+      await rawOrders.updateOne(
+        { _id: orderId },
+        {
+          $set: {
+            status: "cancelled",
+            "payment.status": "failed",
+            "reservation.status": "released",
+            cancelReason: "Payment gateway initialization failed",
+            cancelledAt: now,
+            updatedAt: now,
+          },
+        },
+        { session },
+      );
+    }).catch((rollbackErr) => console.error("Rollback warning:", rollbackErr));
+
+    throw err;
   }
 
   await recordAudit({
@@ -341,4 +381,71 @@ export async function confirmOrderPayment(params: {
   });
 
   return { success: true, orderId: order._id, alreadyPaid: false };
+}
+
+export async function reinitializeOrderPayment(params: {
+  tenantId: ObjectId;
+  orderId: ObjectId;
+  returnUrl: string;
+  cancelUrl?: string;
+}): Promise<{ checkoutUrl: string; reference: string }> {
+  const db = await tenantDb(params.tenantId);
+  const order = await db.orders.findOne({ _id: params.orderId });
+  if (!order) {
+    throw Errors.notFound("Order not found");
+  }
+  if (order.status !== "pending_payment") {
+    throw Errors.conflict("This order is no longer awaiting payment.");
+  }
+
+  const { provider, credentials } = await getTenantPaymentCredentials(params.tenantId);
+  const initRes = await provider.initialize(credentials, {
+    tenantId: params.tenantId.toHexString(),
+    orderId: order._id.toHexString(),
+    orderNumber: order.orderNumber,
+    amount: order.total,
+    currency: order.currency,
+    customerEmail: order.email,
+    returnUrl: params.returnUrl,
+    cancelUrl: params.cancelUrl,
+    metadata: { orderId: order._id.toHexString() },
+  });
+
+  if (!initRes.checkoutUrl) {
+    throw Errors.payment("Payment provider did not return a checkout URL.");
+  }
+
+  const now = new Date();
+  const paymentId = new (await import("mongodb")).ObjectId();
+  const rawPayments = await rawTenantCollection("payments");
+  await rawPayments.insertOne({
+    _id: paymentId,
+    tenantId: params.tenantId,
+    orderId: order._id,
+    provider: provider.name as any,
+    mode: initRes.mode,
+    reference: initRes.reference,
+    providerTransactionId: initRes.providerTransactionId,
+    checkoutUrl: initRes.checkoutUrl,
+    amount: order.total,
+    currency: order.currency,
+    status: "pending",
+    refundedAmount: 0,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  await db.orders.updateOne(
+    { _id: order._id },
+    {
+      $set: {
+        "payment.provider": provider.name as any,
+        "payment.reference": initRes.reference,
+        "payment.mode": initRes.mode,
+        updatedAt: now,
+      },
+    },
+  );
+
+  return { checkoutUrl: initRes.checkoutUrl, reference: initRes.reference };
 }
