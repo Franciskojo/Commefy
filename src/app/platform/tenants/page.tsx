@@ -122,7 +122,7 @@ export default async function PlatformTenantsPage({
                       <td className="px-6 py-4">
                         <div className="space-y-0.5">
                           <p className="font-mono text-xs text-slate-800 font-semibold">{t.slug}</p>
-                          <p className="text-[11px] text-slate-400 font-mono">{t.slug}.storeforge.com</p>
+                          <p className="text-[11px] text-slate-400 font-mono">{t.slug}.commefy.com</p>
                         </div>
                       </td>
 

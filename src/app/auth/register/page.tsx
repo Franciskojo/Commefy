@@ -24,10 +24,13 @@ export default function RegisterPage() {
       <div className="w-full max-w-lg relative z-10">
         <div className="text-center mb-8">
           <Link href="/" className="inline-flex items-center gap-2.5 group">
-            <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center font-black text-xl text-white shadow-lg shadow-indigo-600/30 group-hover:scale-105 transition-transform">
-              SF
-            </div>
-            <span className="text-2xl font-black text-white tracking-tight">StoreForge</span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/commefy-icon.svg"
+              alt="Commefy"
+              className="w-10 h-10 rounded-xl shadow-lg shadow-indigo-600/30 group-hover:scale-105 transition-transform"
+            />
+            <span className="text-2xl font-black text-white tracking-tight">Commefy</span>
           </Link>
           <h2 className="mt-4 text-2xl font-extrabold text-white tracking-tight">Create your digital storefront</h2>
           <p className="mt-1 text-sm text-slate-400">Launch a multi-tenant, production-grade e-commerce store in seconds</p>
@@ -78,7 +81,7 @@ export default function RegisterPage() {
                     className="flex-1 px-3.5 py-2.5 bg-transparent text-sm text-white placeholder-slate-500 focus:outline-none"
                   />
                   <span className="px-3.5 py-2.5 bg-slate-800/80 text-xs text-slate-400 font-mono flex items-center">
-                    .storeforge.com
+                    .commefy.com
                   </span>
                 </div>
               </div>
@@ -163,7 +166,7 @@ export default function RegisterPage() {
           </CardContent>
           <CardFooter className="flex flex-col gap-3 border-t border-slate-800/80 pt-4 text-center">
             <p className="text-xs text-slate-400">
-              Already have a StoreForge account?{" "}
+              Already have a Commefy account?{" "}
               <Link href="/auth/login" className="text-indigo-400 hover:text-indigo-300 font-semibold underline underline-offset-4">
                 Sign in
               </Link>

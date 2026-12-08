@@ -65,7 +65,7 @@ export default async function TenantAdminDomainsPage({
       <div>
         <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Custom Domains</h1>
         <p className="text-sm text-slate-500 mt-1">
-          Connect your custom domain name (e.g. <code>www.yourstore.com</code>) to your StoreForge storefront.
+          Connect your custom domain name (e.g. <code>www.yourstore.com</code>) to your Commefy storefront.
         </p>
       </div>
 

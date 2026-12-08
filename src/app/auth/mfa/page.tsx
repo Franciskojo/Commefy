@@ -17,10 +17,13 @@ export default function MfaPage() {
       <div className="w-full max-w-md relative z-10">
         <div className="text-center mb-8">
           <Link href="/" className="inline-flex items-center gap-2.5 group">
-            <div className="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center font-black text-xl text-white shadow-lg shadow-indigo-600/30 group-hover:scale-105 transition-transform">
-              SF
-            </div>
-            <span className="text-2xl font-black text-white tracking-tight">StoreForge</span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/commefy-icon.svg"
+              alt="Commefy"
+              className="w-10 h-10 rounded-xl shadow-lg shadow-indigo-600/30 group-hover:scale-105 transition-transform"
+            />
+            <span className="text-2xl font-black text-white tracking-tight">Commefy</span>
           </Link>
           <h2 className="mt-4 text-xl font-bold text-white tracking-tight">Two-Factor Authentication</h2>
           <p className="mt-1 text-xs text-slate-400">Enter the verification code from your authenticator app</p>

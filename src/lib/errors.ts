@@ -92,7 +92,7 @@ export function toPublicError(e: unknown, requestId?: string): { status: number;
   }
 
   // Always log the actual root error to server console for debugging
-  console.error("[StoreForge Unhandled Error]:", e);
+  console.error("[Commefy Unhandled Error]:", e);
 
   const isDev = process.env.NODE_ENV !== "production";
   const errMessage = e instanceof Error ? e.message : String(e);

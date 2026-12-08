@@ -1,5 +1,6 @@
 "use server";
 
+import { ObjectId } from "mongodb";
 import { platformCollection } from "@/lib/db/collections";
 import { requireTenantStaff } from "@/lib/auth/context";
 import { createProduct } from "@/features/products/service";
@@ -7,6 +8,7 @@ import { parseMajorToMinor } from "@/lib/money";
 import { toPublicError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import type { ProductImage } from "@/lib/db/types";
 
 export async function createProductAction(formData: FormData) {
   const tenantSlug = formData.get("tenantSlug") as string;
@@ -24,11 +26,32 @@ export async function createProductAction(formData: FormData) {
     const priceStr = formData.get("price") as string;
     const salePriceStr = formData.get("salePrice") as string;
     const initialStockStr = formData.get("initialStock") as string;
-    const imageUrl = formData.get("imageUrl") as string;
+    const imageUrl = formData.get("imageUrl") as string | null;
 
     const price = parseMajorToMinor(priceStr, "USD");
     const salePrice = salePriceStr ? parseMajorToMinor(salePriceStr, "USD") : undefined;
     const initialStock = parseInt(initialStockStr || "10", 10);
+
+    // Parse uploaded images from ImageUploader (`images[i][url]`, `images[i][mediaId]`, `images[i][alt]`)
+    const images: ProductImage[] = [];
+    for (let i = 0; i < 10; i++) {
+      const url = formData.get(`images[${i}][url]`) as string | null;
+      if (!url) continue;
+      const mediaIdStr = formData.get(`images[${i}][mediaId]`) as string | null;
+      const alt = ((formData.get(`images[${i}][alt]`) as string | null) || name).trim();
+      images.push({
+        url,
+        alt,
+        ...(mediaIdStr && ObjectId.isValid(mediaIdStr)
+          ? { mediaId: new ObjectId(mediaIdStr) }
+          : {}),
+      });
+    }
+
+    // Fallback if legacy imageUrl was provided
+    if (images.length === 0 && imageUrl) {
+      images.push({ url: imageUrl, alt: name });
+    }
 
     await createProduct({
       tenantId: tenant._id,
@@ -46,7 +69,7 @@ export async function createProductAction(formData: FormData) {
           initialStock,
         },
       ],
-      images: imageUrl ? [{ url: imageUrl, alt: name }] : [],
+      images,
     });
 
     revalidatePath(`/admin/${tenantSlug}/products`);

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { LandingHeader } from "@/components/landing/LandingHeader";
 import {
-  ShieldCheck,
   Building2,
   Lock,
   Layers,
@@ -44,7 +43,7 @@ export default function HomePage() {
           </h1>
 
           <p className="max-w-3xl mx-auto text-lg sm:text-xl text-slate-400 font-normal leading-relaxed">
-            StoreForge empowers merchants and platforms with isolated tenant query boundaries, server-authoritative checkout quotes, atomic real-time inventory locking, and unified multi-gateway payments.
+            Commefy empowers merchants and platforms with isolated tenant query boundaries, server-authoritative checkout quotes, atomic real-time inventory locking, and unified multi-gateway payments.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4">
@@ -54,11 +53,11 @@ export default function HomePage() {
               </Button>
             </Link>
 
-            <Link href="/platform" className="w-full sm:w-auto">
+            <a href="#demo" className="w-full sm:w-auto">
               <Button size="lg" variant="outline" className="w-full sm:w-auto border-slate-700 hover:bg-slate-900 text-slate-300 hover:text-white px-7 py-3.5 text-base rounded-2xl">
-                <ShieldCheck className="w-5 h-5 mr-2 text-indigo-400" /> Platform Super-Admin
+                Explore Demo Stores <ArrowRight className="w-5 h-5 ml-2 text-indigo-400" />
               </Button>
-            </Link>
+            </a>
           </div>
 
           <div className="pt-8 flex flex-wrap justify-center items-center gap-6 sm:gap-10 text-xs text-slate-500 font-mono">
@@ -285,11 +284,6 @@ const products = await db.products
                     Visit Apex Gear <ArrowRight className="w-4 h-4 ml-1.5" />
                   </Button>
                 </Link>
-                <Link href="/admin/apex-gear">
-                  <Button variant="outline" className="border-slate-700 text-slate-300 hover:text-white">
-                    Merchant Admin
-                  </Button>
-                </Link>
               </div>
             </div>
 
@@ -307,11 +301,6 @@ const products = await db.products
                     Visit Luxe Apparel <ArrowRight className="w-4 h-4 ml-1.5" />
                   </Button>
                 </Link>
-                <Link href="/admin/luxe-apparel">
-                  <Button variant="outline" className="border-slate-700 text-slate-300 hover:text-white">
-                    Merchant Admin
-                  </Button>
-                </Link>
               </div>
             </div>
           </div>
@@ -322,14 +311,12 @@ const products = await db.products
       <footer className="border-t border-slate-900 py-12 px-4 sm:px-6 lg:px-8 text-xs text-slate-500">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-6">
           <div className="flex items-center gap-2 text-slate-400">
-            <span className="font-bold text-white">StoreForge</span>
+            <span className="font-bold text-white">Commefy</span>
             <span>— Enterprise Multi-Tenant E-Commerce Platform</span>
           </div>
 
-          <div className="flex items-center gap-6 text-slate-400">
-            <Link href="/auth/login" className="hover:text-white">Merchant Login</Link>
-            <Link href="/auth/register" className="hover:text-white">Register Store</Link>
-            <Link href="/platform" className="hover:text-white">Super-Admin</Link>
+          <div className="text-slate-500">
+            &copy; {new Date().getFullYear()} Commefy. All rights reserved.
           </div>
         </div>
       </footer>

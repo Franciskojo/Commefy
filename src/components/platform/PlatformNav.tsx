@@ -109,7 +109,7 @@ export function PlatformNav({ actorName, actorRole }: PlatformNavProps) {
         <div className="p-6 border-b border-slate-800">
           <div className="flex items-center gap-2 text-indigo-400 font-black tracking-tight text-lg">
             <ShieldAlert className="w-5 h-5 text-indigo-400" />
-            <span>StoreForge</span>
+            <span>Commefy</span>
           </div>
           <span className="text-[11px] font-bold uppercase tracking-wider text-rose-400 mt-1 block">
             Super-Admin Console

@@ -27,7 +27,7 @@ export async function generateMetadata({
     };
   } catch {
     return {
-      title: "StoreForge Store",
+      title: "Commefy Store",
     };
   }
 }

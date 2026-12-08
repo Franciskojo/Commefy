@@ -117,9 +117,9 @@ export function Footer({
         </div>
 
         <div>
-          <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-4">StoreForge</h4>
+          <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-4">Commefy</h4>
           <p className="text-xs text-slate-400 mb-3">
-            Powered by StoreForge Multi-Tenant E-Commerce SaaS.
+            Powered by Commefy Multi-Tenant E-Commerce SaaS.
           </p>
           <Link
             href="/"

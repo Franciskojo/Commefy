@@ -17,7 +17,7 @@ export default async function StorefrontContactPage({
   const settings = await db.storeSettings.findOne({});
 
   const storeName = settings?.storeName || tenant.name;
-  const contactEmail = settings?.contact?.email || `support@${tenant.slug}.storeforge.io`;
+  const contactEmail = settings?.contact?.email || `support@${tenant.slug}.commefy.com`;
   const contactPhone = settings?.contact?.phone;
   const contactAddress = settings?.contact?.address;
   const primaryColor = settings?.branding?.primaryColor || "#4f46e5";

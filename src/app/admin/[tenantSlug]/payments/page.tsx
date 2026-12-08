@@ -61,7 +61,7 @@ export default async function TenantAdminPaymentsPage({
                 defaultValue={config?.provider || "mock"}
                 className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
               >
-                <option value="mock">StoreForge Mock Gateway (Development / Test)</option>
+                <option value="mock">Commefy Mock Gateway (Development / Test)</option>
                 <option value="paystack">Paystack (Africa & International)</option>
                 <option value="stripe">Stripe Checkout (Global)</option>
               </select>

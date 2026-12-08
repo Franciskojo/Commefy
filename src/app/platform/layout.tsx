@@ -37,7 +37,7 @@ export default async function PlatformAdminLayout({
           </div>
           <h1 className="text-xl font-bold mb-2">Restricted Platform Access</h1>
           <p className="text-sm text-slate-400 mb-6">
-            This area is restricted to StoreForge platform operators and super-administrators.
+            This area is restricted to Commefy platform operators and super-administrators.
           </p>
           <Link
             href="/auth/login?redirect=/platform"

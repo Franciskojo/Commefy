@@ -77,7 +77,7 @@ const schema = z
     REQUIRE_PLATFORM_MFA: bool.optional(),
 
     EMAIL_PROVIDER: z.enum(["log", "resend"]).default("log"),
-    EMAIL_FROM: z.string().min(3).default("StoreForge <no-reply@localhost>"),
+    EMAIL_FROM: z.string().min(3).default("Commefy <no-reply@localhost>"),
     RESEND_API_KEY: z.string().optional(),
 
     STORAGE_PROVIDER: z.enum(["mongo", "cloudinary"]).default("mongo"),

@@ -10,7 +10,7 @@ import type { FeatureFlagDoc } from "@/lib/db/types";
 const SYSTEM_DEFAULT_FLAGS: Array<{ key: string; description: string; defaultEnabled: boolean }> = [
   {
     key: "mock_gateway_enabled",
-    description: "Allow merchants to use StoreForge Mock Gateway for checkout testing in non-production environments",
+    description: "Allow merchants to use Commefy Mock Gateway for checkout testing in non-production environments",
     defaultEnabled: true,
   },
   {
@@ -47,7 +47,7 @@ export default async function PlatformFlagsPage() {
       <div>
         <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Feature Flags & Kill Switches</h1>
         <p className="text-sm text-slate-500 mt-1">
-          Dynamic runtime toggles and system controls across all StoreForge micro-features and integrations.
+          Dynamic runtime toggles and system controls across all Commefy micro-features and integrations.
         </p>
       </div>
 

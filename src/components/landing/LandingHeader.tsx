@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Menu, X, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function LandingHeader() {
@@ -13,11 +13,14 @@ export function LandingHeader() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
         {/* Brand Logo */}
         <Link href="/" className="flex items-center gap-3 group">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center font-black text-xl text-white shadow-lg shadow-indigo-600/30 group-hover:scale-105 transition-transform">
-            SF
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/commefy-icon.svg"
+            alt="Commefy"
+            className="w-10 h-10 rounded-xl shadow-lg shadow-indigo-600/30 group-hover:scale-105 transition-transform"
+          />
           <div>
-            <span className="text-xl font-black text-white tracking-tight">StoreForge</span>
+            <span className="text-xl font-black text-white tracking-tight">Commefy</span>
             <span className="text-[10px] block font-mono text-indigo-400 font-semibold tracking-wider uppercase">
               Enterprise Multi-Tenant SaaS
             </span>
@@ -112,9 +115,9 @@ export function LandingHeader() {
                 <ArrowRight className="w-4 h-4 ml-1.5" />
               </Button>
             </Link>
-            <Link href="/platform" onClick={() => setMobileMenuOpen(false)} className="w-full">
+            <Link href="/auth/login" onClick={() => setMobileMenuOpen(false)} className="w-full">
               <Button variant="outline" className="w-full border-slate-800 text-slate-300 hover:text-white hover:bg-slate-900 text-xs">
-                <ShieldCheck className="w-4 h-4 mr-1.5 text-indigo-400" /> Platform Super-Admin
+                Sign In
               </Button>
             </Link>
           </div>
