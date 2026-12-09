@@ -81,11 +81,14 @@ export async function registerCustomer(params: {
   try {
     const settings = await db.storeSettings.findOne({});
     const storeName = settings?.storeName || "our store";
-    await sendEmail({
-      to: email,
-      subject: `Welcome to ${storeName}!`,
-      text: `Hi ${params.name.trim()},\n\nThank you for creating an account with ${storeName}.\n\nYou can now enjoy faster checkout, view your order history, and track deliveries anytime from your account dashboard.`,
-    });
+    await Promise.race([
+      sendEmail({
+        to: email,
+        subject: `Welcome to ${storeName}!`,
+        text: `Hi ${params.name.trim()},\n\nThank you for creating an account with ${storeName}.\n\nYou can now enjoy faster checkout, view your order history, and track deliveries anytime from your account dashboard.`,
+      }).catch(() => {}),
+      new Promise((resolve) => setTimeout(resolve, 4000)),
+    ]);
   } catch {
     // Non-fatal if SMTP is unreachable
   }

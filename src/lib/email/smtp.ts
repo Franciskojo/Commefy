@@ -202,7 +202,8 @@ export async function sendSmtpMail(
           host: config.host,
           port: config.port,
           servername: config.host,
-        },
+          family: 4,
+        } as tls.ConnectionOptions,
         () => {
           clearTimeout(timer);
           resolve(s);
@@ -213,7 +214,7 @@ export async function sendSmtpMail(
         reject(err);
       });
     } else {
-      const s = net.connect({ host: config.host, port: config.port }, () => {
+      const s = net.connect({ host: config.host, port: config.port, family: 4 }, () => {
         clearTimeout(timer);
         resolve(s);
       });

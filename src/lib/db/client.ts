@@ -31,13 +31,19 @@ export async function getMongoClient(): Promise<MongoClient> {
     const client = new MongoClient(env.MONGODB_URI, {
       maxPoolSize: env.MONGODB_MAX_POOL_SIZE,
       minPoolSize: 0,
-      maxIdleTimeMS: 60_000,
+      maxIdleTimeMS: 30_000,
+      connectTimeoutMS: 10_000,
+      socketTimeoutMS: 25_000,
       serverSelectionTimeoutMS: 10_000,
+      family: 4, // Force IPv4 to prevent Node 20+/24 Windows IPv6 TLS secureConnect stalls on Atlas
       retryWrites: true,
-      appName: "storeforge",
+      retryReads: true,
+      appName: "commefy",
     });
 
     client.on("close", () => {
+      cache.client = undefined;
+      cache.promise = undefined;
       console.warn(`[MongoDB] Disconnected (db: ${env.MONGODB_DB})`);
       dbLogger.warn("MongoDB disconnected", { db: env.MONGODB_DB });
     });

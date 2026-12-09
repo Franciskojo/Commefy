@@ -100,13 +100,15 @@ export function toPublicError(e: unknown, requestId?: string): { status: number;
   if (
     errMessage.includes("ECONNREFUSED") ||
     errMessage.includes("Server selection timed out") ||
-    errMessage.includes("connect")
+    errMessage.includes("secureConnect") ||
+    errMessage.includes("timed out")
   ) {
     return {
       status: 503,
       body: {
         code: "INTERNAL_ERROR",
-        message: "Database connection failed. Please ensure MongoDB is running or configure MONGODB_URI in .env.local",
+        message:
+          "Database connection timed out. Please check your internet connection (or MongoDB Atlas Network Access IP whitelist) and try again.",
         requestId,
       },
     };
