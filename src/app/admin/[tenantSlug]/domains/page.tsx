@@ -7,26 +7,36 @@ import { Badge } from "@/components/ui/badge";
 import { addCustomDomain, verifyCustomDomain } from "@/features/tenants/service";
 import { requireTenantStaff } from "@/lib/auth/context";
 import { parseObjectId } from "@/lib/ids";
+import { toPublicError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
-import { Globe, CheckCircle2, Clock, Plus } from "lucide-react";
+import { Globe, CheckCircle2, Plus } from "lucide-react";
+import { SweetForm } from "@/components/ui/sweet-form";
 
 async function addDomainAction(formData: FormData) {
   "use server";
   const tenantSlug = formData.get("tenantSlug") as string;
   const hostname = formData.get("hostname") as string;
 
-  const tenantsCol = await platformCollection("tenants");
-  const tenant = await tenantsCol.findOne({ slug: tenantSlug });
-  if (!tenant) return;
+  try {
+    const tenantsCol = await platformCollection("tenants");
+    const tenant = await tenantsCol.findOne({ slug: tenantSlug });
+    if (!tenant) return { error: "Tenant not found" };
 
-  const staff = await requireTenantStaff(tenant._id, "domain:manage");
-  await addCustomDomain({
-    tenantId: tenant._id,
-    actorUserId: staff.user._id,
-    hostname,
-  });
+    const staff = await requireTenantStaff(tenant._id, "domain:manage");
+    await addCustomDomain({
+      tenantId: tenant._id,
+      actorUserId: staff.user._id,
+      hostname,
+    });
 
-  revalidatePath(`/admin/${tenantSlug}/domains`);
+    revalidatePath(`/admin/${tenantSlug}/domains`);
+    return {
+      success: true,
+      message: `Domain ${hostname} added. Add the DNS TXT record below to verify ownership.`,
+    };
+  } catch (err) {
+    return { error: toPublicError(err).body.message };
+  }
 }
 
 async function verifyDomainAction(formData: FormData) {
@@ -34,17 +44,25 @@ async function verifyDomainAction(formData: FormData) {
   const tenantSlug = formData.get("tenantSlug") as string;
   const domainId = formData.get("domainId") as string;
 
-  const tenantsCol = await platformCollection("tenants");
-  const tenant = await tenantsCol.findOne({ slug: tenantSlug });
-  if (!tenant) return;
+  try {
+    const tenantsCol = await platformCollection("tenants");
+    const tenant = await tenantsCol.findOne({ slug: tenantSlug });
+    if (!tenant) return { error: "Tenant not found" };
 
-  await requireTenantStaff(tenant._id, "domain:manage");
-  await verifyCustomDomain({
-    tenantId: tenant._id,
-    domainId: parseObjectId(domainId),
-  });
+    await requireTenantStaff(tenant._id, "domain:manage");
+    const res = await verifyCustomDomain({
+      tenantId: tenant._id,
+      domainId: parseObjectId(domainId),
+    });
 
-  revalidatePath(`/admin/${tenantSlug}/domains`);
+    revalidatePath(`/admin/${tenantSlug}/domains`);
+    if (!res.verified) {
+      return { error: "DNS TXT verification record was not found yet." };
+    }
+    return { success: true, message: "Domain ownership verified and active!" };
+  } catch (err) {
+    return { error: toPublicError(err).body.message };
+  }
 }
 
 export default async function TenantAdminDomainsPage({
@@ -75,7 +93,13 @@ export default async function TenantAdminDomainsPage({
           <CardTitle>Connect a Domain</CardTitle>
         </CardHeader>
         <CardContent>
-          <form action={addDomainAction} className="flex flex-col sm:flex-row gap-4 items-end">
+          <SweetForm
+            action={addDomainAction}
+            resetOnSuccess
+            successTitle="Custom Domain Added!"
+            errorTitle="Could Not Add Domain"
+            className="flex flex-col sm:flex-row gap-4 items-end"
+          >
             <input type="hidden" name="tenantSlug" value={tenantSlug} />
             <div className="flex-1 w-full">
               <Input
@@ -89,7 +113,7 @@ export default async function TenantAdminDomainsPage({
             <Button type="submit" className="w-full sm:w-auto">
               <Plus className="w-4 h-4 mr-1.5" /> Add Domain
             </Button>
-          </form>
+          </SweetForm>
         </CardContent>
       </Card>
 
@@ -127,13 +151,18 @@ export default async function TenantAdminDomainsPage({
                     <p className="text-slate-600 font-mono bg-slate-100 p-2 rounded">
                       Record: TXT · Host: _sf-verification · Value: {dom.verificationToken}
                     </p>
-                    <form action={verifyDomainAction} className="pt-2">
+                    <SweetForm
+                      action={verifyDomainAction}
+                      successTitle="Domain Verified!"
+                      errorTitle="DNS Verification Pending"
+                      className="pt-2"
+                    >
                       <input type="hidden" name="tenantSlug" value={tenantSlug} />
                       <input type="hidden" name="domainId" value={dom._id.toHexString()} />
                       <Button size="sm" type="submit">
                         <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" /> Verify Ownership Now
                       </Button>
-                    </form>
+                    </SweetForm>
                   </div>
                 )}
               </div>

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { platformCollection } from "@/lib/db/collections";
-import { requireTenantStaff } from "@/lib/auth/context";
+import { getCurrentUser, requireTenantStaff } from "@/lib/auth/context";
 import { uploadImage } from "@/lib/storage/service";
 import { Errors, toPublicError } from "@/lib/errors";
 import { guardRequest } from "@/lib/security/api-guard";
@@ -19,7 +19,17 @@ export async function POST(
     const tenant = await tenantsCol.findOne({ slug: tenantSlug.toLowerCase() });
     if (!tenant) throw Errors.notFound("Store not found");
 
-    const staff = await requireTenantStaff(tenant._id, "product:create");
+    const currentUser = await getCurrentUser();
+    if (!currentUser) {
+      throw Errors.unauthenticated("Your session expired. Please sign in again.");
+    }
+
+    // Allow either platform super-admins or store staff with product create/update permission
+    let actorUserId = currentUser._id;
+    if (currentUser.platformRole !== "super_admin") {
+      const staff = await requireTenantStaff(tenant._id, "product:update");
+      actorUserId = staff.user._id;
+    }
 
     const formData = await req.formData();
     const files = formData.getAll("file") as File[];
@@ -43,7 +53,7 @@ export async function POST(
 
       const media = await uploadImage({
         tenantId: tenant._id,
-        actorUserId: staff.user._id,
+        actorUserId,
         buffer,
         clientMime: file.type,
       });

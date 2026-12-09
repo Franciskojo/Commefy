@@ -251,7 +251,7 @@ export default async function ProductsCatalogPage({
                     featured: product.featured,
                     ratingAvg: product.ratingAvg,
                     ratingCount: product.ratingCount,
-                    images: product.images,
+                    images: product.images.map((img) => ({ url: img.url, alt: img.alt })),
                     variants: product.variants.map((v) => ({
                       _id: v._id.toHexString(),
                       title: v.title,

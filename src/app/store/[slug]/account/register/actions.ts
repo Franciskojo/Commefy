@@ -4,6 +4,7 @@ import { registerCustomer } from "@/features/customers/service";
 import { reconcileCartOnLogin } from "@/features/cart/service";
 import { platformCollection } from "@/lib/db/collections";
 import { toPublicError } from "@/lib/errors";
+import { setFlashAlert } from "@/lib/flash";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 
@@ -42,6 +43,11 @@ export async function customerRegisterAction(_prevState: unknown, formData: Form
         customerId: customer._id,
       });
     }
+    await setFlashAlert({
+      icon: "success",
+      title: "Account Created!",
+      text: `Welcome to ${tenant.name}, ${customer.name}!`,
+    });
   } catch (err) {
     const pub = toPublicError(err);
     return { error: pub.body.message };

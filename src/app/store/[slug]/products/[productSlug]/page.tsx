@@ -64,7 +64,7 @@ export default async function ProductDetailPage({
     slug: product.slug,
     description: product.description,
     brand: product.brand,
-    images: product.images,
+    images: product.images.map((img) => ({ url: img.url, alt: img.alt })),
     variants: product.variants.map((v) => ({
       _id: v._id.toHexString(),
       sku: v.sku,

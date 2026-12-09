@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { ArrowLeft, Plus } from "lucide-react";
 import { ImageUploader } from "@/components/admin/ImageUploader";
+import { swal, isNextRedirectError } from "@/components/ui/sweet-alert";
 
 interface Props {
   tenantSlug: string;
@@ -28,11 +29,19 @@ export function NewProductForm({ tenantSlug }: Props) {
       if (result?.error) {
         setError(result.error);
         setPending(false);
+        await swal.error("Could Not Publish Product", result.error);
+        return;
       }
-      // On success, the action redirects — no need to do anything here
-    } catch {
-      setError("Something went wrong. Please try again.");
+      swal.success("Product Published!", "Your product is now live in your store catalog.");
+    } catch (err) {
+      if (isNextRedirectError(err)) {
+        swal.success("Product Published!", "Your product is now live in your store catalog.");
+        throw err;
+      }
+      const msg = "Something went wrong. Please try again.";
+      setError(msg);
       setPending(false);
+      await swal.error("Publish Failed", msg);
     }
   }
 

@@ -2,6 +2,7 @@
 
 import React, { useRef, useState, useCallback } from "react";
 import { X, UploadCloud, Loader2, ImageIcon } from "lucide-react";
+import { swal } from "@/components/ui/sweet-alert";
 
 export interface UploadedImage {
   url: string;
@@ -35,7 +36,9 @@ export function ImageUploader({
     async (files: FileList | File[]) => {
       const fileArr = Array.from(files);
       if (images.length + fileArr.length > maxImages) {
-        setError(`You can upload a maximum of ${maxImages} images`);
+        const msg = `You can upload a maximum of ${maxImages} images`;
+        setError(msg);
+        swal.warning("Upload Limit Reached", msg);
         return;
       }
 
@@ -59,10 +62,15 @@ export function ImageUploader({
         const res = await fetch(`/api/admin/${tenantSlug}/media`, {
           method: "POST",
           body: form,
+          credentials: "same-origin",
         });
 
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
+          if (res.status === 401) {
+            window.location.href = `/auth/login?redirect=${encodeURIComponent(window.location.pathname)}`;
+            throw new Error("Session expired. Redirecting to sign in...");
+          }
           throw new Error(data?.error?.message ?? `Upload failed (${res.status})`);
         }
 
@@ -83,6 +91,13 @@ export function ImageUploader({
           });
           return next;
         });
+        swal.success(
+          "Image Uploaded!",
+          data.files.length === 1
+            ? "Product image uploaded and ready."
+            : `${data.files.length} product images uploaded and ready.`,
+          1800,
+        );
       } catch (err: unknown) {
         // Remove optimistic previews on failure
         setImages((prev) => {
@@ -94,7 +109,9 @@ export function ImageUploader({
           });
           return next;
         });
-        setError(err instanceof Error ? err.message : "Upload failed");
+        const errMsg = err instanceof Error ? err.message : "Upload failed";
+        setError(errMsg);
+        swal.error("Image Upload Failed", errMsg);
       } finally {
         setUploading(false);
         if (inputRef.current) inputRef.current.value = "";

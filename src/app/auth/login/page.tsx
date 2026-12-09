@@ -1,15 +1,26 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import Link from "next/link";
+import { swal } from "@/components/ui/sweet-alert";
 import { loginAction } from "./actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Lock, Mail, ArrowRight, ShieldCheck } from "lucide-react";
 
-export default function LoginPage() {
+function LoginFormInner() {
   const [state, formAction, isPending] = useActionState(loginAction, {});
+  const searchParams = useSearchParams();
+  const redirectTo = searchParams.get("redirect") || "";
+
+  useEffect(() => {
+    if (state?.error) {
+      swal.error("Sign In Failed", state.error);
+    }
+  }, [state]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 flex flex-col justify-center items-center px-4 sm:px-6 lg:px-8 py-12 relative overflow-hidden">
@@ -47,6 +58,7 @@ export default function LoginPage() {
             )}
 
             <form action={formAction} className="space-y-4">
+              {redirectTo && <input type="hidden" name="redirect" value={redirectTo} />}
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-300">Work Email</label>
                 <div className="relative">
@@ -104,5 +116,13 @@ export default function LoginPage() {
         </Card>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense>
+      <LoginFormInner />
+    </Suspense>
   );
 }

@@ -10,6 +10,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { getQuoteAction, submitCheckoutAction } from "./actions";
 import { ShieldCheck, Lock, AlertCircle, ArrowLeft, ShoppingBag, ChevronDown } from "lucide-react";
 import Link from "next/link";
+import { swal } from "@/components/ui/sweet-alert";
 
 interface ShippingZone {
   id: string;
@@ -119,10 +120,16 @@ export function CheckoutClient({
       if (res.success && res.quote) {
         setQuote(res.quote);
         if (!res.quote.appliedDiscount) {
-          setErrorMessage("Discount code is invalid or has expired");
+          const msg = "Discount code is invalid or has expired";
+          setErrorMessage(msg);
+          swal.error("Invalid Coupon", msg);
         } else {
           setErrorMessage(null);
+          swal.success("Coupon Applied!", `Code ${res.quote.appliedDiscount.code} applied to your order.`, 2000);
         }
+      } else if (res.error) {
+        setErrorMessage(res.error);
+        swal.error("Coupon Error", res.error);
       }
     });
   };
@@ -156,10 +163,17 @@ export function CheckoutClient({
     setIsSubmitting(false);
 
     if (res.success && res.redirectUrl) {
+      swal.fire({
+        icon: "loading",
+        title: "Order Created!",
+        text: "Redirecting you to secure payment confirmation...",
+      });
       // Do not clear cart prior to external gateway payment completion; ClearCartOnPaid handles it once paid.
       window.location.href = res.redirectUrl;
     } else {
-      setErrorMessage(res.error || "Failed to process checkout. Please try again.");
+      const msg = res.error || "Failed to process checkout. Please try again.";
+      setErrorMessage(msg);
+      swal.error("Checkout Failed", msg);
     }
   };
 

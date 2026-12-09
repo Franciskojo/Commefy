@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { updateSettingsAction } from "./actions";
 import { Save, Mail, FileText, Palette } from "lucide-react";
+import { SweetForm } from "@/components/ui/sweet-form";
 
 export default async function TenantAdminSettingsPage({
   params,
@@ -29,11 +30,11 @@ export default async function TenantAdminSettingsPage({
         </p>
       </div>
 
-      <form
-        action={async (formData: FormData) => {
-          "use server";
-          await updateSettingsAction(formData);
-        }}
+      <SweetForm
+        action={updateSettingsAction}
+        successTitle="Settings Updated!"
+        successText="Your store branding, currency, WhatsApp number, and policies are now live."
+        errorTitle="Could Not Save Settings"
         className="space-y-8"
       >
         <input type="hidden" name="tenantSlug" value={tenantSlug} />
@@ -258,7 +259,7 @@ export default async function TenantAdminSettingsPage({
             <Save className="w-4 h-4 mr-2" /> Save Store Settings
           </Button>
         </div>
-      </form>
+      </SweetForm>
     </div>
   );
 }

@@ -38,7 +38,22 @@ export async function getQuoteAction(params: {
       shippingMethodId: params.shippingMethodId,
     });
 
-    return { success: true, quote };
+    const serializedQuote = {
+      ...quote,
+      items: quote.items.map((it) => ({
+        ...it,
+        productId: it.productId.toHexString(),
+        variantId: it.variantId.toHexString(),
+      })),
+      appliedDiscount: quote.appliedDiscount
+        ? {
+            ...quote.appliedDiscount,
+            discountId: quote.appliedDiscount.discountId.toHexString(),
+          }
+        : undefined,
+    };
+
+    return { success: true, quote: serializedQuote };
   } catch (err) {
     const pub = toPublicError(err);
     return { success: false, error: pub.body.message };

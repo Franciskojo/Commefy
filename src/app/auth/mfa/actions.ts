@@ -7,6 +7,7 @@ import { decryptSecret } from "@/lib/security/crypto";
 import { verifyTotpCode, verifyAndConsumeRecoveryCode } from "@/lib/auth/totp";
 import { Errors, toPublicError } from "@/lib/errors";
 import { recordAudit } from "@/lib/audit";
+import { setFlashAlert } from "@/lib/flash";
 import { redirect } from "next/navigation";
 
 export async function verifyMfaAction(_prevState: unknown, formData: FormData): Promise<{ error?: string }> {
@@ -81,6 +82,11 @@ export async function verifyMfaAction(_prevState: unknown, formData: FormData): 
         redirectUrl = "/auth/register";
       }
     }
+    await setFlashAlert({
+      icon: "success",
+      title: "Identity Verified!",
+      text: `Signed in as ${user.name}.`,
+    });
   } catch (err) {
     const pub = toPublicError(err);
     return { error: pub.body.message };

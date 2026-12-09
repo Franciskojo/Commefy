@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ImageUploader, type UploadedImage } from "@/components/admin/ImageUploader";
 import { Save, Archive } from "lucide-react";
+import { swal, isNextRedirectError } from "@/components/ui/sweet-alert";
+import { SweetForm } from "@/components/ui/sweet-form";
 
 interface EditProductFormProps {
   tenantSlug: string;
@@ -43,10 +45,19 @@ export function EditProductForm({ tenantSlug, currency, product }: EditProductFo
       if (res?.error) {
         setError(res.error);
         setPending(false);
+        await swal.error("Update Failed", res.error);
+        return;
       }
-    } catch {
-      setError("Could not update product. Please try again.");
+      swal.success("Product Updated!", "Your product details and stock have been saved.");
+    } catch (err) {
+      if (isNextRedirectError(err)) {
+        swal.success("Product Updated!", "Your product details and stock have been saved.");
+        throw err;
+      }
+      const msg = "Could not update product. Please try again.";
+      setError(msg);
       setPending(false);
+      await swal.error("Update Failed", msg);
     }
   }
 
@@ -207,7 +218,14 @@ export function EditProductForm({ tenantSlug, currency, product }: EditProductFo
                 Hides this item from your public storefront while preserving historical order records.
               </p>
             </div>
-            <form action={archiveProductAction}>
+            <SweetForm
+              action={archiveProductAction}
+              confirmTitle="Archive Product?"
+              confirmText="This item will be hidden from your public storefront while preserving historical order records."
+              confirmButtonText="Yes, Archive"
+              successTitle="Product Archived!"
+              successText="The product has been hidden from your storefront."
+            >
               <input type="hidden" name="tenantSlug" value={tenantSlug} />
               <input type="hidden" name="productId" value={product.id} />
               <Button
@@ -217,7 +235,7 @@ export function EditProductForm({ tenantSlug, currency, product }: EditProductFo
               >
                 <Archive className="w-3.5 h-3.5 mr-1.5" /> Archive Product
               </Button>
-            </form>
+            </SweetForm>
           </CardContent>
         </Card>
       )}

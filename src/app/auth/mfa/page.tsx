@@ -1,14 +1,21 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import Link from "next/link";
 import { verifyMfaAction } from "./actions";
+import { swal } from "@/components/ui/sweet-alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { ShieldCheck, ArrowRight, KeyRound } from "lucide-react";
 
 export default function MfaPage() {
   const [state, formAction, isPending] = useActionState(verifyMfaAction, {});
+
+  useEffect(() => {
+    if (state?.error) {
+      swal.error("Verification Failed", state.error);
+    }
+  }, [state]);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 flex flex-col justify-center items-center px-4 sm:px-6 lg:px-8 py-12 relative overflow-hidden">

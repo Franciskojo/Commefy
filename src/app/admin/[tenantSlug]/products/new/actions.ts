@@ -6,6 +6,7 @@ import { requireTenantStaff } from "@/lib/auth/context";
 import { createProduct } from "@/features/products/service";
 import { parseMajorToMinor } from "@/lib/money";
 import { toPublicError } from "@/lib/errors";
+import { setFlashAlert } from "@/lib/flash";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ProductImage } from "@/lib/db/types";
@@ -78,6 +79,11 @@ export async function createProductAction(formData: FormData) {
 
     revalidatePath(`/admin/${tenantSlug}/products`);
     revalidatePath(`/store/${tenantSlug}`);
+    await setFlashAlert({
+      icon: "success",
+      title: "Product Published!",
+      text: `${name} is now live in your catalog.`,
+    });
   } catch (err) {
     const pub = toPublicError(err);
     return { error: pub.body.message };

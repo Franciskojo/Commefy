@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { swal } from "@/components/ui/sweet-alert";
 import {
   ShieldAlert,
   Building2,
@@ -22,6 +23,20 @@ interface PlatformNavProps {
 export function PlatformNav({ actorName, actorRole }: PlatformNavProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
+
+  const handleLogoutSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formEl = e.currentTarget;
+    const confirmed = await swal.confirm({
+      title: "Sign Out?",
+      text: "Are you sure you want to sign out of the platform console?",
+      confirmText: "Yes, Sign Out",
+      danger: true,
+    });
+    if (confirmed) {
+      formEl.submit();
+    }
+  };
 
   const navLinks = [
     { href: "/platform", label: "Platform Overview", icon: Activity, exact: true },
@@ -93,13 +108,15 @@ export function PlatformNav({ actorName, actorRole }: PlatformNavProps) {
               <p className="text-sm font-semibold text-white truncate">{actorName}</p>
               <p className="text-xs text-rose-400 capitalize">{actorRole.replace("_", " ")}</p>
             </div>
-            <Link
-              href="/auth/logout"
-              className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-semibold text-rose-400 hover:bg-rose-950/40 transition-colors"
-            >
-              <LogOut className="w-4 h-4" />
-              Sign Out
-            </Link>
+            <form action="/auth/logout" method="POST" onSubmit={handleLogoutSubmit}>
+              <button
+                type="submit"
+                className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-semibold text-rose-400 hover:bg-rose-950/40 transition-colors cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                Sign Out
+              </button>
+            </form>
           </div>
         </div>
       )}
@@ -126,13 +143,15 @@ export function PlatformNav({ actorName, actorRole }: PlatformNavProps) {
               {actorRole.replace("_", " ")}
             </p>
           </div>
-          <Link
-            href="/auth/logout"
-            className="p-2 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-slate-900 transition-colors"
-            title="Sign out"
-          >
-            <LogOut className="w-4 h-4" />
-          </Link>
+          <form action="/auth/logout" method="POST" onSubmit={handleLogoutSubmit}>
+            <button
+              type="submit"
+              className="p-2 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-slate-900 transition-colors cursor-pointer"
+              title="Sign out"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </form>
         </div>
       </aside>
     </>

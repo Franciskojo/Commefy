@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import Link from "next/link";
 import { customerRegisterAction } from "./actions";
+import { swal } from "@/components/ui/sweet-alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Mail, Lock, User, ArrowRight } from "lucide-react";
@@ -17,6 +18,12 @@ export function RegisterFormClient({
   primaryColor: string;
 }) {
   const [state, formAction, isPending] = useActionState(customerRegisterAction, {});
+
+  useEffect(() => {
+    if (state?.error) {
+      swal.error("Registration Failed", state.error);
+    }
+  }, [state]);
 
   return (
     <Card className="shadow-xl border-slate-200">

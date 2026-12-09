@@ -8,6 +8,7 @@ import { updateProduct, archiveProduct } from "@/features/products/service";
 import { parseMajorToMinor } from "@/lib/money";
 import { parseObjectId } from "@/lib/ids";
 import { toPublicError } from "@/lib/errors";
+import { setFlashAlert } from "@/lib/flash";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ProductImage } from "@/lib/db/types";
@@ -79,6 +80,11 @@ export async function updateProductAction(formData: FormData) {
     revalidatePath(`/store/${tenantSlug}`);
     revalidatePath(`/store/${tenantSlug}/products`);
     revalidatePath(`/store/${tenantSlug}/products/${updated.slug}`);
+    await setFlashAlert({
+      icon: "success",
+      title: "Product Updated!",
+      text: `${updated.name} has been saved.`,
+    });
   } catch (err) {
     const pub = toPublicError(err);
     return { error: pub.body.message };
@@ -108,5 +114,10 @@ export async function archiveProductAction(formData: FormData) {
   revalidatePath(`/admin/${tenantSlug}/products`);
   revalidatePath(`/store/${tenantSlug}`);
   revalidatePath(`/store/${tenantSlug}/products`);
+  await setFlashAlert({
+    icon: "success",
+    title: "Product Archived!",
+    text: "The product has been hidden from your public storefront.",
+  });
   redirect(`/admin/${tenantSlug}/products`);
 }

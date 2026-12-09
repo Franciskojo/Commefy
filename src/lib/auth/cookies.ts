@@ -1,5 +1,5 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { getEnv } from "@/lib/env";
 import type { ObjectId } from "mongodb";
 import { idStr } from "@/lib/ids";
@@ -10,16 +10,34 @@ export function getCustomerCookieName(tenantId: ObjectId | string): string {
   return `sf_c_${idStr(tenantId)}`;
 }
 
+async function shouldUseSecureCookie(): Promise<boolean> {
+  const env = getEnv();
+  try {
+    const h = await headers();
+    const proto = h.get("x-forwarded-proto");
+    if (proto) {
+      return proto.split(",")[0].trim().toLowerCase() === "https";
+    }
+    const host = (h.get("host") || "").toLowerCase();
+    if (host.startsWith("localhost") || host.startsWith("127.0.0.1") || host.startsWith("192.168.")) {
+      return false;
+    }
+  } catch {
+    // outside request scope
+  }
+  return env.isProduction && env.secureCookies;
+}
+
 export async function setSessionCookie(name: string, token: string, expiresAt: Date): Promise<void> {
   try {
     const cookieStore = await cookies();
-    const env = getEnv();
+    const secure = await shouldUseSecureCookie();
 
     cookieStore.set({
       name,
       value: token,
       httpOnly: true,
-      secure: env.secureCookies,
+      secure,
       sameSite: "lax",
       path: "/",
       expires: expiresAt,
@@ -34,13 +52,13 @@ export async function setSessionCookie(name: string, token: string, expiresAt: D
 
 export async function deleteSessionCookie(name: string): Promise<void> {
   const cookieStore = await cookies();
-  const env = getEnv();
+  const secure = await shouldUseSecureCookie();
 
   cookieStore.set({
     name,
     value: "",
     httpOnly: true,
-    secure: env.secureCookies,
+    secure,
     sameSite: "lax",
     path: "/",
     maxAge: 0,

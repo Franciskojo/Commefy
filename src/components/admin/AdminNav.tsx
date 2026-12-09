@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { swal } from "@/components/ui/sweet-alert";
 import {
   LayoutDashboard,
   Package,
@@ -29,6 +30,20 @@ interface AdminNavProps {
 export function AdminNav({ tenantSlug, tenantName, staffName, staffRole }: AdminNavProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
+
+  const handleLogoutSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formEl = e.currentTarget;
+    const confirmed = await swal.confirm({
+      title: "Sign Out?",
+      text: "Are you sure you want to sign out of your merchant dashboard?",
+      confirmText: "Yes, Sign Out",
+      danger: true,
+    });
+    if (confirmed) {
+      formEl.submit();
+    }
+  };
 
   const navLinks = [
     { href: `/admin/${tenantSlug}`, label: "Overview", icon: LayoutDashboard, exact: true },
@@ -117,13 +132,15 @@ export function AdminNav({ tenantSlug, tenantName, staffName, staffRole }: Admin
               <p className="text-sm font-semibold text-white truncate">{staffName}</p>
               <p className="text-xs text-indigo-400 capitalize">{staffRole.replace("_", " ")}</p>
             </div>
-            <Link
-              href="/auth/logout"
-              className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-semibold text-rose-400 hover:bg-rose-950/40 transition-colors"
-            >
-              <LogOut className="w-4 h-4" />
-              Sign Out
-            </Link>
+            <form action="/auth/logout" method="POST" onSubmit={handleLogoutSubmit}>
+              <button
+                type="submit"
+                className="flex items-center gap-2 px-3 py-2 rounded-lg bg-slate-900 border border-slate-800 text-xs font-semibold text-rose-400 hover:bg-rose-950/40 transition-colors cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                Sign Out
+              </button>
+            </form>
           </div>
         </div>
       )}
@@ -158,13 +175,15 @@ export function AdminNav({ tenantSlug, tenantName, staffName, staffRole }: Admin
             <p className="text-xs font-semibold text-white truncate">{staffName}</p>
             <p className="text-[11px] text-slate-400 capitalize">{staffRole.replace("_", " ")}</p>
           </div>
-          <Link
-            href="/auth/logout"
-            className="p-2 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-slate-800 transition-colors"
-            title="Sign out"
-          >
-            <LogOut className="w-4 h-4" />
-          </Link>
+          <form action="/auth/logout" method="POST" onSubmit={handleLogoutSubmit}>
+            <button
+              type="submit"
+              className="p-2 text-slate-400 hover:text-rose-400 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
+              title="Sign out"
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </form>
         </div>
       </aside>
     </>

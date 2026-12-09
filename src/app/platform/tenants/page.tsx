@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Building2, ExternalLink, ShieldCheck, ShieldAlert, PauseCircle, PlayCircle, Search } from "lucide-react";
 import type { TenantStatus } from "@/lib/db/types";
+import { SweetForm } from "@/components/ui/sweet-form";
 
 export default async function PlatformTenantsPage({
   searchParams,
@@ -168,11 +169,10 @@ export default async function PlatformTenantsPage({
                           </Link>
 
                           {isSuspended ? (
-                            <form
-                              action={async (formData: FormData) => {
-                                "use server";
-                                await toggleTenantStatusAction(formData);
-                              }}
+                            <SweetForm
+                              action={toggleTenantStatusAction}
+                              successTitle="Store Reactivated!"
+                              successText={`${t.name} is now active and serving traffic.`}
                             >
                               <input type="hidden" name="tenantId" value={t._id.toHexString()} />
                               <input type="hidden" name="status" value="active" />
@@ -184,13 +184,15 @@ export default async function PlatformTenantsPage({
                               >
                                 <PlayCircle className="w-3.5 h-3.5 mr-1" /> Reactivate
                               </Button>
-                            </form>
+                            </SweetForm>
                           ) : (
-                            <form
-                              action={async (formData: FormData) => {
-                                "use server";
-                                await toggleTenantStatusAction(formData);
-                              }}
+                            <SweetForm
+                              action={toggleTenantStatusAction}
+                              confirmTitle={`Suspend ${t.name}?`}
+                              confirmText="Public storefront access and checkouts for this tenant will be frozen until reactivated."
+                              confirmButtonText="Suspend Store"
+                              successTitle="Store Suspended"
+                              successText={`${t.name} has been suspended.`}
                             >
                               <input type="hidden" name="tenantId" value={t._id.toHexString()} />
                               <input type="hidden" name="status" value="suspended" />
@@ -203,7 +205,7 @@ export default async function PlatformTenantsPage({
                               >
                                 <PauseCircle className="w-3.5 h-3.5 mr-1" /> Suspend
                               </Button>
-                            </form>
+                            </SweetForm>
                           )}
                         </div>
                       </td>

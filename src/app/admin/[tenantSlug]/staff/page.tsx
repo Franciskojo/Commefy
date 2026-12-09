@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { inviteStaffAction, removeStaffAction } from "./actions";
 import { UserPlus, Trash2 } from "lucide-react";
+import { SweetForm } from "@/components/ui/sweet-form";
 
 export default async function TenantAdminStaffPage({
   params,
@@ -41,11 +42,12 @@ export default async function TenantAdminStaffPage({
           <CardTitle>Invite New Team Member</CardTitle>
         </CardHeader>
         <CardContent>
-          <form
-            action={async (formData: FormData) => {
-              "use server";
-              await inviteStaffAction(formData);
-            }}
+          <SweetForm
+            action={inviteStaffAction}
+            resetOnSuccess
+            successTitle="Invitation Sent!"
+            successText="Staff invitation has been created and dispatched."
+            errorTitle="Could Not Invite Staff"
             className="flex flex-col sm:flex-row gap-4 items-end"
           >
             <input type="hidden" name="tenantSlug" value={tenantSlug} />
@@ -74,7 +76,7 @@ export default async function TenantAdminStaffPage({
             <Button type="submit" className="w-full sm:w-auto">
               <UserPlus className="w-4 h-4 mr-1.5" /> Send Invitation
             </Button>
-          </form>
+          </SweetForm>
         </CardContent>
       </Card>
 
@@ -107,22 +109,25 @@ export default async function TenantAdminStaffPage({
                     </Badge>
 
                     {!isOwner && (
-                      <form
-                        action={async (formData: FormData) => {
-                          "use server";
-                          await removeStaffAction(formData);
-                        }}
+                      <SweetForm
+                        action={removeStaffAction}
+                        confirmTitle="Revoke Staff Access?"
+                        confirmText="This team member will immediately lose access to your store backoffice."
+                        confirmButtonText="Revoke Access"
+                        successTitle="Staff Removed"
+                        successText="Team member access has been revoked."
+                        errorTitle="Could Not Remove Staff"
                       >
                         <input type="hidden" name="tenantSlug" value={tenantSlug} />
                         <input type="hidden" name="membershipId" value={m._id.toHexString()} />
                         <button
                           type="submit"
-                          className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-slate-100 transition-colors"
+                          className="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
                           title="Revoke Staff Access"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
-                      </form>
+                      </SweetForm>
                     )}
                   </div>
                 </div>

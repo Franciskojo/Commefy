@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Flag, CheckCircle2, XCircle, AlertTriangle } from "lucide-react";
 import type { FeatureFlagDoc } from "@/lib/db/types";
+import { SweetForm } from "@/components/ui/sweet-form";
 
 const SYSTEM_DEFAULT_FLAGS: Array<{ key: string; description: string; defaultEnabled: boolean }> = [
   {
@@ -74,11 +75,10 @@ export default async function PlatformFlagsPage() {
                   )}
                 </div>
 
-                <form
-                  action={async (formData: FormData) => {
-                    "use server";
-                    await toggleFeatureFlagAction(formData);
-                  }}
+                <SweetForm
+                  action={toggleFeatureFlagAction}
+                  successTitle={isEnabled ? "Flag Disabled" : "Flag Enabled"}
+                  successText={`${flag.key} is now ${isEnabled ? "DISABLED" : "ENABLED"}.`}
                 >
                   <input type="hidden" name="key" value={flag.key} />
                   <input type="hidden" name="description" value={flag.description} />
@@ -104,7 +104,7 @@ export default async function PlatformFlagsPage() {
                       </span>
                     )}
                   </Button>
-                </form>
+                </SweetForm>
               </CardContent>
             </Card>
           );

@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { savePaymentConfigAction, connectPaystackSubaccountAction } from "./actions";
+import { swal } from "@/components/ui/sweet-alert";
 import {
   Save,
   CheckCircle2,
@@ -54,6 +55,22 @@ export function PaymentGatewayForm({
     connectPaystackSubaccountAction,
     {},
   );
+
+  useEffect(() => {
+    if (subState?.success) {
+      swal.success("Bank Payout Connected!", subState.message);
+    } else if (subState?.error) {
+      swal.error("Bank Connection Failed", subState.error);
+    }
+  }, [subState]);
+
+  useEffect(() => {
+    if (keyState?.success) {
+      swal.success("Gateway Settings Saved!", keyState.message);
+    } else if (keyState?.error) {
+      swal.error("Could Not Save Gateway", keyState.error);
+    }
+  }, [keyState]);
 
   const [payoutTab, setPayoutTab] = useState<"subaccount" | "custom_keys">(initialPayoutMode);
   const [provider, setProvider] = useState<PaymentProviderName>(initialProvider);

@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, useEffect } from "react";
 import Link from "next/link";
 import { registerAction } from "./actions";
+import { swal } from "@/components/ui/sweet-alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Store, User, Mail, Lock, Sparkles, CheckCircle2 } from "lucide-react";
@@ -10,6 +11,12 @@ import { Store, User, Mail, Lock, Sparkles, CheckCircle2 } from "lucide-react";
 export default function RegisterPage() {
   const [state, formAction, isPending] = useActionState(registerAction, {});
   const [storeName, setStoreName] = useState("");
+
+  useEffect(() => {
+    if (state?.error) {
+      swal.error("Store Registration Failed", state.error);
+    }
+  }, [state]);
 
   const suggestedSlug = storeName
     .toLowerCase()

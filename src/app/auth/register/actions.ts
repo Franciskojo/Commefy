@@ -2,6 +2,7 @@
 
 import { registerTenant } from "@/features/tenants/service";
 import { toPublicError } from "@/lib/errors";
+import { setFlashAlert } from "@/lib/flash";
 import { redirect } from "next/navigation";
 import type { CurrencyCode } from "@/lib/money";
 
@@ -30,6 +31,11 @@ export async function registerAction(_prevState: unknown, formData: FormData): P
     });
 
     redirectUrl = `/admin/${result.tenant.slug}`;
+    await setFlashAlert({
+      icon: "success",
+      title: "Store Created!",
+      text: `Welcome to Commefy! ${result.tenant.name} is ready.`,
+    });
   } catch (err) {
     const pub = toPublicError(err);
     return { error: pub.body.message };
