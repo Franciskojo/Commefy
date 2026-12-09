@@ -18,6 +18,10 @@ export async function createProductAction(formData: FormData) {
 
   try {
     const staff = await requireTenantStaff(tenant._id, "product:create");
+    const { tenantDb } = await import("@/lib/db/scoped");
+    const db = await tenantDb(tenant._id);
+    const settings = await db.storeSettings.findOne({});
+    const currency = settings?.currency || "USD";
 
     const name = formData.get("name") as string;
     const description = formData.get("description") as string;
@@ -28,8 +32,8 @@ export async function createProductAction(formData: FormData) {
     const initialStockStr = formData.get("initialStock") as string;
     const imageUrl = formData.get("imageUrl") as string | null;
 
-    const price = parseMajorToMinor(priceStr, "USD");
-    const salePrice = salePriceStr ? parseMajorToMinor(salePriceStr, "USD") : undefined;
+    const price = parseMajorToMinor(priceStr, currency);
+    const salePrice = salePriceStr ? parseMajorToMinor(salePriceStr, currency) : undefined;
     const initialStock = parseInt(initialStockStr || "10", 10);
 
     // Parse uploaded images from ImageUploader (`images[i][url]`, `images[i][mediaId]`, `images[i][alt]`)

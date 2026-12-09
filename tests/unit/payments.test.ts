@@ -1,6 +1,10 @@
 import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
 import { MockPaymentProvider } from "@/lib/payments/mock";
-import { PaystackPaymentProvider } from "@/lib/payments/paystack";
+import {
+  PaystackPaymentProvider,
+  resolvePaystackBankAccount,
+  createOrUpdatePaystackSubaccount,
+} from "@/lib/payments/paystack";
 import { StripePaymentProvider } from "@/lib/payments/stripe";
 import { hmacHex } from "@/lib/security/crypto";
 import { resetEnvCache } from "@/lib/env";
@@ -129,6 +133,90 @@ describe("Payment Providers and Webhook Signature Verification", () => {
     expect(verifyRes.amount).toBe(500000);
     expect(verifyRes.currency).toBe("NGN");
     expect(verifyRes.providerTransactionId).toBe("778899");
+  });
+
+  it("provisions Paystack subaccounts and attaches subaccount split parameters during checkout", async () => {
+    const pstk = new PaystackPaymentProvider();
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    // 1. Resolve bank account name
+    fetchSpy.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          status: true,
+          data: {
+            account_number: "0123456789",
+            account_name: "LAGOS LUXE ENTERPRISES",
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const bankRes = await resolvePaystackBankAccount("sk_test_master", "0123456789", "058");
+    expect(bankRes.accountName).toBe("LAGOS LUXE ENTERPRISES");
+
+    // 2. Create Paystack subaccount
+    fetchSpy.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          status: true,
+          data: {
+            subaccount_code: "ACCT_8f4k10abc",
+            account_name: "LAGOS LUXE ENTERPRISES",
+            settlement_bank: "Guaranty Trust Bank",
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const subRes = await createOrUpdatePaystackSubaccount("sk_test_master", {
+      businessName: "Lagos Luxe",
+      bankCode: "058",
+      accountNumber: "0123456789",
+      percentageCharge: 2,
+      tenantId: "tenant_123",
+    });
+    expect(subRes.subaccountCode).toBe("ACCT_8f4k10abc");
+
+    // 3. Initialize split checkout with subaccountCode
+    fetchSpy.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          status: true,
+          data: {
+            authorization_url: "https://checkout.paystack.com/split_123",
+            access_code: "split_123",
+            reference: "pstk_ord2_888",
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+
+    await pstk.initialize(
+      {
+        secretKey: "sk_test_master",
+        mode: "test",
+        subaccountCode: "ACCT_8f4k10abc",
+        bearer: "subaccount",
+      },
+      {
+        tenantId: "tenant_123",
+        orderId: "ord2",
+        orderNumber: 102,
+        amount: 1000000,
+        currency: "NGN",
+        customerEmail: "shopper@example.com",
+        returnUrl: "https://commefy.com/store/lagos-luxe/orders/confirm",
+      },
+    );
+
+    const [, splitInit] = fetchSpy.mock.calls[2];
+    const splitPayload = JSON.parse(splitInit?.body as string);
+    expect(splitPayload.subaccount).toBe("ACCT_8f4k10abc");
+    expect(splitPayload.bearer).toBe("subaccount");
   });
 
   it("verifies Stripe timestamped HMAC-SHA256 signature with replay tolerance", () => {

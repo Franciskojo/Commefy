@@ -2,11 +2,12 @@ import React from "react";
 import { platformCollection } from "@/lib/db/collections";
 import { tenantDb } from "@/lib/db/scoped";
 import { formatMoney } from "@/lib/money";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ProductShareActions } from "@/components/admin/ProductShareActions";
 import Link from "next/link";
-import { Plus, Package, ShoppingBag } from "lucide-react";
+import { Plus, Package, ShoppingBag, Pencil, ExternalLink } from "lucide-react";
 
 export default async function TenantAdminProductsPage({
   params,
@@ -21,8 +22,19 @@ export default async function TenantAdminProductsPage({
   const db = await tenantDb(tenant._id);
   const settings = await db.storeSettings.findOne({});
   const currency = settings?.currency || "USD";
+  const storeName = settings?.storeName || tenant.name;
 
-  const products = await db.products.find({}, { sort: { createdAt: -1 } }).toArray();
+  const [products, inventoryDocs] = await Promise.all([
+    db.products.find({}, { sort: { createdAt: -1 } }).toArray(),
+    db.inventory.find({}).toArray(),
+  ]);
+
+  const stockByProduct = new Map<string, number>();
+  for (const inv of inventoryDocs) {
+    const pid = inv.productId.toHexString();
+    const avail = Math.max(0, inv.onHand - inv.reserved);
+    stockByProduct.set(pid, (stockByProduct.get(pid) || 0) + avail);
+  }
 
   return (
     <div className="space-y-8">
@@ -30,7 +42,7 @@ export default async function TenantAdminProductsPage({
         <div>
           <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Products</h1>
           <p className="text-sm text-slate-500 mt-1">
-            Manage your store catalog, variants, pricing, and stock.
+            Manage your catalog, edit pricing &amp; stock, and share instant WhatsApp product links.
           </p>
         </div>
 
@@ -48,7 +60,7 @@ export default async function TenantAdminProductsPage({
               <Package className="w-12 h-12 text-slate-300 mx-auto" />
               <h3 className="text-lg font-bold text-slate-800">No products added yet</h3>
               <p className="text-sm max-w-sm mx-auto">
-                Get started by adding your first product to begin selling online.
+                Get started by adding your first product to begin selling online and on WhatsApp.
               </p>
               <Link href={`/admin/${tenantSlug}/products/new`} className="inline-block mt-2">
                 <Button size="sm">Create First Product</Button>
@@ -61,21 +73,27 @@ export default async function TenantAdminProductsPage({
                   <tr>
                     <th className="px-6 py-3">Product</th>
                     <th className="px-6 py-3">SKU</th>
-                    <th className="px-6 py-3">Variants</th>
-                    <th className="px-6 py-3">Base Price</th>
+                    <th className="px-6 py-3">Stock</th>
+                    <th className="px-6 py-3">Price</th>
                     <th className="px-6 py-3">Status</th>
+                    <th className="px-6 py-3">Social Share</th>
                     <th className="px-6 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {products.map((product) => {
                     const firstVariant = product.variants[0];
+                    const stock = stockByProduct.get(product._id.toHexString()) ?? 0;
+                    const formattedPrice = formatMoney(product.priceMin, currency);
+                    const productPath = `/store/${tenantSlug}/products/${product.slug}`;
+
                     return (
                       <tr key={product._id.toHexString()} className="hover:bg-slate-50/60">
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3">
                             <div className="w-12 h-12 rounded-lg bg-slate-100 shrink-0 overflow-hidden flex items-center justify-center">
                               {product.images?.[0]?.url ? (
+                                // eslint-disable-next-line @next/next/no-img-element
                                 <img
                                   src={product.images[0].url}
                                   alt=""
@@ -86,7 +104,12 @@ export default async function TenantAdminProductsPage({
                               )}
                             </div>
                             <div className="min-w-0">
-                              <p className="font-bold text-slate-900 truncate">{product.name}</p>
+                              <Link
+                                href={`/admin/${tenantSlug}/products/${product._id.toHexString()}`}
+                                className="font-bold text-slate-900 hover:text-indigo-600 truncate block"
+                              >
+                                {product.name}
+                              </Link>
                               {product.brand && (
                                 <p className="text-xs text-indigo-600 font-semibold">{product.brand}</p>
                               )}
@@ -96,25 +119,52 @@ export default async function TenantAdminProductsPage({
                         <td className="px-6 py-4 text-xs font-mono text-slate-600">
                           {firstVariant?.sku || "—"}
                         </td>
-                        <td className="px-6 py-4 text-xs font-medium text-slate-700">
-                          {product.variants.length} variant{product.variants.length > 1 ? "s" : ""}
+                        <td className="px-6 py-4 text-xs font-semibold">
+                          <span className={stock > 0 ? "text-emerald-700" : "text-rose-600"}>
+                            {stock} avail
+                          </span>
                         </td>
                         <td className="px-6 py-4 font-black text-slate-900">
-                          {formatMoney(product.priceMin, currency)}
+                          {formattedPrice}
                         </td>
                         <td className="px-6 py-4">
-                          <Badge variant={product.status === "active" ? "success" : "neutral"}>
+                          <Badge
+                            variant={
+                              product.status === "active"
+                                ? "success"
+                                : product.status === "archived"
+                                  ? "danger"
+                                  : "neutral"
+                            }
+                          >
                             {product.status}
                           </Badge>
                         </td>
+                        <td className="px-6 py-4">
+                          <ProductShareActions
+                            productPath={productPath}
+                            productName={product.name}
+                            formattedPrice={formattedPrice}
+                            storeName={storeName}
+                          />
+                        </td>
                         <td className="px-6 py-4 text-right">
-                          <Link
-                            href={`/store/${tenantSlug}/products/${product.slug}`}
-                            target="_blank"
-                            className="text-xs font-bold text-indigo-600 hover:text-indigo-700"
-                          >
-                            View
-                          </Link>
+                          <div className="inline-flex items-center justify-end gap-2">
+                            <Link
+                              href={`/admin/${tenantSlug}/products/${product._id.toHexString()}`}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold transition-colors"
+                            >
+                              <Pencil className="w-3.5 h-3.5" /> Edit
+                            </Link>
+                            <Link
+                              href={productPath}
+                              target="_blank"
+                              title="View on Storefront"
+                              className="p-1.5 text-slate-400 hover:text-slate-700 rounded-md hover:bg-slate-100 transition-colors"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                            </Link>
+                          </div>
                         </td>
                       </tr>
                     );

@@ -50,12 +50,32 @@ export default async function TenantAdminSettingsPage({
             </div>
           </CardHeader>
           <CardContent className="space-y-5 pt-6">
-            <Input
-              label="Store Display Name *"
-              name="storeName"
-              defaultValue={settings?.storeName || tenant.name}
-              required
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input
+                label="Store Display Name *"
+                name="storeName"
+                defaultValue={settings?.storeName || tenant.name}
+                required
+              />
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                  Store Currency (Paystack &amp; Catalog) *
+                </label>
+                <select
+                  name="currency"
+                  defaultValue={settings?.currency || "USD"}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                >
+                  <option value="NGN">NGN (₦) — Nigerian Naira</option>
+                  <option value="GHS">GHS (GH₵) — Ghanaian Cedi</option>
+                  <option value="KES">KES (KSh) — Kenyan Shilling</option>
+                  <option value="ZAR">ZAR (R) — South African Rand</option>
+                  <option value="USD">USD ($) — US Dollar</option>
+                  <option value="GBP">GBP (£) — British Pound</option>
+                  <option value="EUR">EUR (€) — Euro</option>
+                </select>
+              </div>
+            </div>
             <Input
               label="Store Tagline"
               name="tagline"
@@ -130,6 +150,13 @@ export default async function TenantAdminSettingsPage({
           <CardContent className="space-y-4 pt-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input
+                label="WhatsApp Sales & Order Alert Number"
+                name="contactWhatsapp"
+                defaultValue={settings?.contact?.whatsapp || ""}
+                placeholder="+2348012345678"
+                helperText="Enables 1-tap 'Order on WhatsApp' buttons & order receipt pings."
+              />
+              <Input
                 label="Support Email"
                 name="contactEmail"
                 type="email"
@@ -137,21 +164,23 @@ export default async function TenantAdminSettingsPage({
                 placeholder="support@yourstore.com"
                 helperText="Where customer inquiries and support tickets are directed."
               />
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input
                 label="Support Phone"
                 name="contactPhone"
                 defaultValue={settings?.contact?.phone || ""}
-                placeholder="+1 (555) 123-4567"
-                helperText="Public customer support phone line or WhatsApp contact."
+                placeholder="+234 800 000 0000"
+                helperText="Public customer support phone line."
+              />
+              <Input
+                label="Store Physical Address"
+                name="contactAddress"
+                defaultValue={settings?.contact?.address || ""}
+                placeholder="Victoria Island, Lagos"
+                helperText="Physical office or fulfillment dispatch location."
               />
             </div>
-            <Input
-              label="Store Physical Address"
-              name="contactAddress"
-              defaultValue={settings?.contact?.address || ""}
-              placeholder="100 Market St, Suite 400, San Francisco, CA 94105"
-              helperText="Physical office or fulfillment dispatch location."
-            />
           </CardContent>
         </Card>
 

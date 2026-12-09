@@ -277,7 +277,7 @@ export interface StoreSettingsDoc extends Timestamps, TenantOwned {
   currency: CurrencyCode;
   locale: string;
   branding: { primaryColor: string; accentColor: string; logoUrl?: string; heroImageUrl?: string };
-  contact: { email?: string; phone?: string; address?: string };
+  contact: { email?: string; phone?: string; whatsapp?: string; address?: string };
   policies: { about: string; privacy: string; terms: string; shippingReturns: string };
   seo: { title?: string; description?: string };
   checkout: { allowGuest: boolean; reservationMinutes: number };
@@ -313,13 +313,24 @@ export interface TaxRule {
 
 export type PaymentProviderName = "mock" | "paystack" | "stripe";
 
+export interface PaystackSubaccountInfo {
+  subaccountCode: string; // e.g. ACCT_xxxxxxxxx
+  bankCode: string;
+  bankName: string;
+  accountNumberMasked: string;
+  accountName: string;
+  percentageCharge: number; // platform commission %
+}
+
 export interface PaymentConfigDoc extends Timestamps, TenantOwned {
   _id: ObjectId;
   provider: PaymentProviderName;
+  payoutMode?: "subaccount" | "custom_keys";
   mode: "test" | "live";
   publicKey?: string;
   secretKeyEnc?: EncryptedValue;
   webhookSecretEnc?: EncryptedValue;
+  subaccount?: PaystackSubaccountInfo;
   updatedBy: ObjectId;
 }
 

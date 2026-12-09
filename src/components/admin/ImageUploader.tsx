@@ -16,15 +16,17 @@ interface ImageUploaderProps {
   /** Name prefix used for the hidden inputs; defaults to "images" */
   fieldName?: string;
   maxImages?: number;
+  initialImages?: UploadedImage[];
 }
 
 export function ImageUploader({
   tenantSlug,
   fieldName = "images",
   maxImages = 5,
+  initialImages = [],
 }: ImageUploaderProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [images, setImages] = useState<UploadedImage[]>([]);
+  const [images, setImages] = useState<UploadedImage[]>(initialImages);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);

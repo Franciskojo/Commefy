@@ -3,12 +3,18 @@
 import React, { useState } from "react";
 import { formatMoney } from "@/lib/money";
 import { useCart } from "./CartContext";
-import { ShoppingBag, Check, Shield, Truck, RotateCcw } from "lucide-react";
+import { ShoppingBag, Check, Shield, Truck, RotateCcw, MessageCircle, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  buildProductWhatsAppOrderUrl,
+  buildProductWhatsAppShareUrl,
+} from "@/lib/whatsapp";
 
 export interface ProductDetailProps {
   storeSlug: string;
+  storeName?: string;
+  whatsappNumber?: string;
   currency: string;
   primaryColor?: string;
   product: {
@@ -30,12 +36,20 @@ export interface ProductDetailProps {
   };
 }
 
-export function ProductDetailClient({ storeSlug, currency, primaryColor = "#4f46e5", product }: ProductDetailProps) {
+export function ProductDetailClient({
+  storeSlug,
+  storeName,
+  whatsappNumber,
+  currency,
+  primaryColor = "#4f46e5",
+  product,
+}: ProductDetailProps) {
   const { addItem } = useCart();
   const [selectedVariantIndex, setSelectedVariantIndex] = useState(0);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [addedAnimation, setAddedAnimation] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const selectedVariant = product.variants[selectedVariantIndex] || product.variants[0];
   const hasSale =
@@ -206,6 +220,73 @@ export function ProductDetailClient({ storeSlug, currency, primaryColor = "#4f46
               "Sold Out"
             )}
           </Button>
+        </div>
+
+        {/* WhatsApp Direct Order & Social Share Bar */}
+        <div className="flex flex-col sm:flex-row gap-3">
+          {whatsappNumber &&
+            (() => {
+              const currentUrl =
+                typeof window !== "undefined"
+                  ? window.location.href
+                  : `/store/${storeSlug}/products/${product.slug}`;
+              const waOrderUrl = buildProductWhatsAppOrderUrl({
+                whatsappPhone: whatsappNumber,
+                storeName: storeName || storeSlug,
+                productName: product.name,
+                variantTitle: selectedVariant?.title,
+                quantity,
+                formattedUnitPrice: formatMoney(activePrice, currency),
+                formattedTotal: formatMoney(activePrice * quantity, currency),
+                productUrl: currentUrl,
+              });
+              if (!waOrderUrl) return null;
+              return (
+                <a
+                  href={waOrderUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-md shadow-emerald-600/20 transition-colors"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  Order / Chat on WhatsApp
+                </a>
+              );
+            })()}
+
+          <button
+            type="button"
+            onClick={async () => {
+              const url =
+                typeof window !== "undefined"
+                  ? window.location.href
+                  : `/store/${storeSlug}/products/${product.slug}`;
+              const waShare = buildProductWhatsAppShareUrl({
+                productName: product.name,
+                formattedPrice: formatMoney(activePrice, currency),
+                productUrl: url,
+                storeName,
+              });
+              try {
+                await navigator.clipboard.writeText(url);
+                setCopiedLink(true);
+                setTimeout(() => setCopiedLink(false), 1800);
+              } catch {
+                window.open(waShare, "_blank", "noopener,noreferrer");
+              }
+            }}
+            className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-xs transition-colors cursor-pointer"
+          >
+            {copiedLink ? (
+              <>
+                <Check className="w-4 h-4 text-emerald-600" /> Link Copied!
+              </>
+            ) : (
+              <>
+                <Share2 className="w-4 h-4" /> Share Product Link
+              </>
+            )}
+          </button>
         </div>
 
         {/* Product Description */}

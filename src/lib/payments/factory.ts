@@ -25,8 +25,10 @@ export function getPaymentProvider(name: PaymentProviderName): PaymentProvider {
 }
 
 /**
- * Resolves the payment provider & decrypted credentials strictly for a specific store (`tenantId`).
- * Never falls back to platform billing keys so merchant funds can never settle into the wrong account.
+ * Resolves the payment provider & credentials strictly for a specific store (`tenantId`).
+ * Supports two isolated Paystack modes:
+ * 1) `subaccount`: Uses platform master key + mandatory `ACCT_xxx` subaccount split so Paystack settles directly to the store's bank account while deducting Commefy's platform commission.
+ * 2) `custom_keys`: Uses the store's own AES-256-GCM encrypted Paystack/Stripe keys.
  */
 export async function getTenantPaymentCredentials(
   tenantId: ObjectId,
@@ -49,11 +51,33 @@ export async function getTenantPaymentCredentials(
       };
     }
 
+    // Mode A: 1-Click Bank Payout via Paystack Subaccount (split settlement)
+    if (config.provider === "paystack" && config.payoutMode === "subaccount") {
+      if (!config.subaccount?.subaccountCode) {
+        throw Errors.payment("Store bank payout account is not linked yet.");
+      }
+      if (!env.PAYSTACK_SECRET_KEY) {
+        throw Errors.payment("Platform Paystack Subaccount engine is not configured.");
+      }
+      const isLive = env.PAYSTACK_SECRET_KEY.startsWith("sk_live_");
+      return {
+        provider: providers.paystack,
+        credentials: {
+          publicKey: env.PAYSTACK_PUBLIC_KEY,
+          secretKey: env.PAYSTACK_SECRET_KEY,
+          webhookSecret: env.PAYSTACK_SECRET_KEY,
+          mode: isLive ? "live" : "test",
+          subaccountCode: config.subaccount.subaccountCode,
+          bearer: "subaccount",
+        },
+      };
+    }
+
+    // Mode B: Merchant's Own Encrypted API Keys
     if (!config.secretKeyEnc) {
       throw Errors.payment("This store has not finished configuring its payment gateway keys.");
     }
 
-    // Tenant-bound Additional Authenticated Data prevents cross-tenant ciphertext reuse
     const aad = `tenant:${tenantId.toHexString()}:secretKey`;
     const secretKey = decryptSecret(config.secretKeyEnc, aad);
 
@@ -62,7 +86,6 @@ export async function getTenantPaymentCredentials(
       const webhookAad = `tenant:${tenantId.toHexString()}:webhookSecret`;
       webhookSecret = decryptSecret(config.webhookSecretEnc, webhookAad);
     } else if (config.provider === "paystack") {
-      // Paystack signs webhooks directly with that merchant's own API Secret Key
       webhookSecret = secretKey;
     }
 
@@ -78,7 +101,6 @@ export async function getTenantPaymentCredentials(
     };
   }
 
-  // Only allow unconfigured stores to use the local mock simulator in non-production dev/test
   if (env.allowMockPayments) {
     return {
       provider: providers.mock,

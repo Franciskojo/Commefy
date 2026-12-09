@@ -55,6 +55,8 @@ export default async function ProductDetailPage({
 
   const currency = settings?.currency || "USD";
   const primaryColor = settings?.branding?.primaryColor || "#4f46e5";
+  const storeName = settings?.storeName || tenant.name;
+  const whatsappNumber = settings?.contact?.whatsapp || settings?.contact?.phone;
 
   const enrichedProduct = {
     _id: product._id.toHexString(),
@@ -102,6 +104,8 @@ export default async function ProductDetailPage({
       />
       <ProductDetailClient
         storeSlug={slug}
+        storeName={storeName}
+        whatsappNumber={whatsappNumber}
         currency={currency}
         primaryColor={primaryColor}
         product={enrichedProduct}

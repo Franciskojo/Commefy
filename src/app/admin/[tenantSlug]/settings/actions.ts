@@ -17,12 +17,18 @@ export async function updateSettingsAction(formData: FormData) {
 
     const storeName = formData.get("storeName") as string;
     const tagline = formData.get("tagline") as string;
+    const currencyRaw = (formData.get("currency") as string | null)?.toUpperCase();
+    const validCurrencies = ["NGN", "GHS", "KES", "ZAR", "USD", "GBP", "EUR"] as const;
+    const currency = validCurrencies.includes(currencyRaw as any)
+      ? (currencyRaw as (typeof validCurrencies)[number])
+      : undefined;
     const primaryColor = formData.get("primaryColor") as string;
     const accentColor = formData.get("accentColor") as string;
     const logoUrl = formData.get("logoUrl") as string;
 
     const contactEmail = formData.get("contactEmail") as string | null;
     const contactPhone = formData.get("contactPhone") as string | null;
+    const contactWhatsapp = formData.get("contactWhatsapp") as string | null;
     const contactAddress = formData.get("contactAddress") as string | null;
 
     const policyAbout = formData.get("policyAbout") as string | null;
@@ -35,12 +41,14 @@ export async function updateSettingsAction(formData: FormData) {
       actorUserId: staff.user._id,
       storeName,
       tagline,
+      currency,
       primaryColor,
       accentColor,
       logoUrl: logoUrl || undefined,
       contact: {
         email: contactEmail ?? undefined,
         phone: contactPhone ?? undefined,
+        whatsapp: contactWhatsapp ?? undefined,
         address: contactAddress ?? undefined,
       },
       policies: {

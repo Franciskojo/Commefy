@@ -202,6 +202,189 @@ export async function getProductBySlug(tenantId: ObjectId, slug: string): Promis
   return db.products.findOne({ slug: slug.toLowerCase() });
 }
 
+export async function getProductById(tenantId: ObjectId, productId: ObjectId): Promise<ProductDoc | null> {
+  const db = await tenantDb(tenantId);
+  return db.products.findOne({ _id: productId });
+}
+
+export interface UpdateProductInput {
+  tenantId: ObjectId;
+  actorUserId: ObjectId;
+  productId: ObjectId;
+  name: string;
+  slug?: string;
+  description: string;
+  brand?: string;
+  status?: "draft" | "active" | "archived";
+  featured?: boolean;
+  images?: ProductImage[];
+  sku?: string;
+  price: number;
+  salePrice?: number | null;
+  stockOnHand?: number;
+}
+
+export async function updateProduct(input: UpdateProductInput): Promise<ProductDoc> {
+  const db = await tenantDb(input.tenantId);
+  const existing = await db.products.findOne({ _id: input.productId });
+  if (!existing) {
+    throw Errors.notFound("Product not found");
+  }
+
+  if (!input.name || input.name.trim().length === 0) {
+    throw Errors.validation("Product name is required");
+  }
+  if (input.price < 0 || !Number.isSafeInteger(input.price)) {
+    throw Errors.validation("Invalid product price");
+  }
+
+  const desiredSlug = slugify(input.slug || existing.slug || input.name);
+  if (desiredSlug !== existing.slug) {
+    const collision = await db.products.findOne({ slug: desiredSlug });
+    if (collision && !collision._id.equals(existing._id)) {
+      throw Errors.conflict("Another product already uses this URL slug");
+    }
+  }
+
+  const now = new Date();
+  const primaryVariant = existing.variants[0] || {
+    _id: new ObjectId(),
+    sku: (input.sku || `SKU-${Date.now()}`).trim().toUpperCase(),
+    title: "Default Option",
+    options: {},
+    price: input.price,
+  };
+
+  const cleanSalePrice =
+    input.salePrice !== undefined && input.salePrice !== null && input.salePrice > 0
+      ? input.salePrice
+      : undefined;
+
+  const updatedPrimary: ProductVariant = {
+    ...primaryVariant,
+    sku: (input.sku || primaryVariant.sku).trim().toUpperCase(),
+    price: input.price,
+    ...(cleanSalePrice !== undefined ? { salePrice: cleanSalePrice } : {}),
+  };
+  if (cleanSalePrice === undefined) {
+    delete updatedPrimary.salePrice;
+  }
+
+  const updatedVariants = [updatedPrimary, ...existing.variants.slice(1)];
+  let priceMin = Number.MAX_SAFE_INTEGER;
+  for (const v of updatedVariants) {
+    const eff = v.salePrice !== undefined && v.salePrice < v.price ? v.salePrice : v.price;
+    if (eff < priceMin) priceMin = eff;
+  }
+  if (priceMin === Number.MAX_SAFE_INTEGER) priceMin = 0;
+
+  const nextStatus = input.status || existing.status;
+
+  await db.products.updateOne(
+    { _id: existing._id },
+    {
+      $set: {
+        name: input.name.trim(),
+        slug: desiredSlug,
+        description: input.description.trim(),
+        brand: input.brand?.trim() || undefined,
+        status: nextStatus,
+        featured: input.featured ?? existing.featured,
+        ...(input.images !== undefined ? { images: input.images } : {}),
+        variants: updatedVariants,
+        priceMin,
+        updatedAt: now,
+      },
+    },
+  );
+
+  // Adjust stock onHand if provided
+  if (input.stockOnHand !== undefined && Number.isFinite(input.stockOnHand)) {
+    const targetOnHand = Math.max(0, Math.floor(input.stockOnHand));
+    const currentInv = await db.inventory.findOne({ variantId: updatedPrimary._id });
+    if (currentInv) {
+      const delta = targetOnHand - currentInv.onHand;
+      if (delta !== 0) {
+        await db.inventory.updateOne(
+          { _id: currentInv._id },
+          {
+            $set: {
+              onHand: targetOnHand,
+              sku: updatedPrimary.sku,
+              updatedAt: now,
+            },
+          },
+        );
+        await db.stockMovements.insertOne({
+          _id: new ObjectId(),
+          productId: existing._id,
+          variantId: updatedPrimary._id,
+          reason: "adjustment",
+          deltaOnHand: delta,
+          deltaReserved: 0,
+          actorUserId: input.actorUserId,
+          note: "Updated via Product Editor",
+          createdAt: now,
+        });
+      } else if (currentInv.sku !== updatedPrimary.sku) {
+        await db.inventory.updateOne(
+          { _id: currentInv._id },
+          { $set: { sku: updatedPrimary.sku, updatedAt: now } },
+        );
+      }
+    } else {
+      await db.inventory.insertOne({
+        _id: new ObjectId(),
+        productId: existing._id,
+        variantId: updatedPrimary._id,
+        sku: updatedPrimary.sku,
+        onHand: targetOnHand,
+        reserved: 0,
+        updatedAt: now,
+      });
+    }
+  }
+
+  await recordAudit({
+    tenantId: input.tenantId,
+    category: "commerce",
+    action: "product.updated",
+    outcome: "success",
+    actor: { type: "user", id: input.actorUserId.toHexString() },
+    target: { type: "product", id: existing._id.toHexString() },
+    metadata: { name: input.name.trim(), slug: desiredSlug, status: nextStatus, priceMin },
+  });
+
+  return (await db.products.findOne({ _id: existing._id }))!;
+}
+
+export async function archiveProduct(params: {
+  tenantId: ObjectId;
+  actorUserId: ObjectId;
+  productId: ObjectId;
+}): Promise<void> {
+  const db = await tenantDb(params.tenantId);
+  const existing = await db.products.findOne({ _id: params.productId });
+  if (!existing) {
+    throw Errors.notFound("Product not found");
+  }
+
+  await db.products.updateOne(
+    { _id: existing._id },
+    { $set: { status: "archived", updatedAt: new Date() } },
+  );
+
+  await recordAudit({
+    tenantId: params.tenantId,
+    category: "commerce",
+    action: "product.archived",
+    outcome: "success",
+    actor: { type: "user", id: params.actorUserId.toHexString() },
+    target: { type: "product", id: existing._id.toHexString() },
+    metadata: { name: existing.name },
+  });
+}
+
 export async function createCategory(params: {
   tenantId: ObjectId;
   name: string;

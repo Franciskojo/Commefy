@@ -89,9 +89,11 @@ const schema = z
     PAYMENTS_ALLOW_MOCK: bool.optional(),
     MOCK_PAYMENT_SECRET: z.string().min(16).default("mock_payment_hmac_secret_key_32_chars_dev"),
 
-    /** Optional platform-default / SaaS billing Paystack keys */
+    /** Optional platform-default / SaaS billing & Subaccount master Paystack keys */
     PAYSTACK_PUBLIC_KEY: z.string().optional(),
     PAYSTACK_SECRET_KEY: z.string().optional(),
+    /** Default platform commission percentage (0-50) deducted automatically on Paystack Subaccount sales */
+    PLATFORM_FEE_PERCENT: z.coerce.number().min(0).max(50).default(2),
 
     BILLING_PROVIDER: z.enum(["manual", "paystack", "stripe"]).default("manual"),
     STRIPE_BILLING_SECRET_KEY: z.string().optional(),

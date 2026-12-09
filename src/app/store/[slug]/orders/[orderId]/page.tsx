@@ -9,10 +9,11 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { CheckCircle2, Clock, CreditCard, ShoppingBag, ArrowRight } from "lucide-react";
+import { CheckCircle2, Clock, CreditCard, ShoppingBag, ArrowRight, MessageCircle } from "lucide-react";
 import { headers } from "next/headers";
 import { ClearCartOnPaid } from "@/components/storefront/ClearCartOnPaid";
 import { reinitializeOrderPayment } from "@/features/checkout/service";
+import { buildOrderReceiptWhatsAppUrl } from "@/lib/whatsapp";
 
 async function retryPaymentAction(formData: FormData) {
   "use server";
@@ -25,6 +26,9 @@ async function retryPaymentAction(formData: FormData) {
   const orderObjectId = parseObjectId(orderId);
   const order = await db.orders.findOne({ _id: orderObjectId });
   if (!order) notFound();
+  const settings = await db.storeSettings.findOne({});
+  const storeName = settings?.storeName || tenant.name;
+  const whatsappPhone = settings?.contact?.whatsapp || settings?.contact?.phone;
 
   if (token) {
     const inputHash = sha256Hex(token);
@@ -74,6 +78,9 @@ export default async function OrderConfirmationPage({
 
   const order = await db.orders.findOne({ _id: orderObjectId });
   if (!order) notFound();
+  const settings = await db.storeSettings.findOne({});
+  const storeName = settings?.storeName || tenant.name;
+  const whatsappPhone = settings?.contact?.whatsapp || settings?.contact?.phone;
 
   // IDOR Protection: verify accessTokenHash
   if (!token) {
@@ -137,6 +144,33 @@ export default async function OrderConfirmationPage({
             </Button>
           </form>
         )}
+
+        {whatsappPhone &&
+          (() => {
+            const waReceiptUrl = buildOrderReceiptWhatsAppUrl({
+              whatsappPhone,
+              storeName,
+              orderNumber: order.orderNumber,
+              customerName: order.shippingAddress.name,
+              formattedTotal: formatMoney(order.total, order.currency),
+              isPaid,
+              itemCount: order.items.reduce((s, i) => s + i.quantity, 0),
+            });
+            if (!waReceiptUrl) return null;
+            return (
+              <div className="pt-3">
+                <a
+                  href={waReceiptUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-sm transition-colors"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                  Send Order Receipt to Merchant on WhatsApp
+                </a>
+              </div>
+            );
+          })()}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

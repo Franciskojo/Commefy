@@ -226,6 +226,7 @@ export async function updateStoreBranding(params: {
   actorUserId: ObjectId;
   storeName?: string;
   tagline?: string;
+  currency?: StoreSettingsDoc["currency"];
   primaryColor?: string;
   accentColor?: string;
   logoUrl?: string;
@@ -233,6 +234,7 @@ export async function updateStoreBranding(params: {
   contact?: {
     email?: string;
     phone?: string;
+    whatsapp?: string;
     address?: string;
   };
   policies?: {
@@ -247,6 +249,7 @@ export async function updateStoreBranding(params: {
 
   if (params.storeName) updates["storeName"] = params.storeName.trim();
   if (params.tagline !== undefined) updates["tagline"] = params.tagline.trim();
+  if (params.currency) updates["currency"] = params.currency;
   if (params.primaryColor) updates["branding.primaryColor"] = safeHexColor(params.primaryColor, "#4f46e5");
   if (params.accentColor) updates["branding.accentColor"] = safeHexColor(params.accentColor, "#06b6d4");
   if (params.logoUrl !== undefined) updates["branding.logoUrl"] = params.logoUrl;
@@ -255,6 +258,7 @@ export async function updateStoreBranding(params: {
   if (params.contact) {
     if (params.contact.email !== undefined) updates["contact.email"] = params.contact.email.trim();
     if (params.contact.phone !== undefined) updates["contact.phone"] = params.contact.phone.trim();
+    if (params.contact.whatsapp !== undefined) updates["contact.whatsapp"] = params.contact.whatsapp.trim();
     if (params.contact.address !== undefined) updates["contact.address"] = params.contact.address.trim();
   }
 

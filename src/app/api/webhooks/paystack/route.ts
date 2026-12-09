@@ -90,24 +90,29 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Reference not found" }, { status: 404 });
     }
 
-    // Verify signature strictly against THIS tenant's own encrypted Paystack Secret Key
+    // Verify signature strictly against either platform master key (ONLY for subaccount-split stores)
+    // or THIS tenant's own encrypted Paystack Secret Key
     const rawConfigs = await rawTenantCollection("paymentConfigs");
     const config = await rawConfigs.findOne({ tenantId: payment.tenantId });
 
     const candidateSecrets: string[] = [];
-    if (config?.secretKeyEnc) {
-      candidateSecrets.push(
-        decryptSecret(config.secretKeyEnc, `tenant:${payment.tenantId.toHexString()}:secretKey`),
-      );
-    }
-    if (config?.webhookSecretEnc) {
-      candidateSecrets.push(
-        decryptSecret(config.webhookSecretEnc, `tenant:${payment.tenantId.toHexString()}:webhookSecret`),
-      );
+    if (config?.payoutMode === "subaccount" && config.subaccount?.subaccountCode && env.PAYSTACK_SECRET_KEY) {
+      candidateSecrets.push(env.PAYSTACK_SECRET_KEY);
+    } else {
+      if (config?.secretKeyEnc) {
+        candidateSecrets.push(
+          decryptSecret(config.secretKeyEnc, `tenant:${payment.tenantId.toHexString()}:secretKey`),
+        );
+      }
+      if (config?.webhookSecretEnc) {
+        candidateSecrets.push(
+          decryptSecret(config.webhookSecretEnc, `tenant:${payment.tenantId.toHexString()}:webhookSecret`),
+        );
+      }
     }
 
     if (candidateSecrets.length === 0) {
-      return NextResponse.json({ error: "Tenant Paystack secret key not configured" }, { status: 400 });
+      return NextResponse.json({ error: "Tenant Paystack credentials not configured" }, { status: 400 });
     }
 
     const isValid = candidateSecrets.some((sec) =>

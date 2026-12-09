@@ -1,6 +1,7 @@
 import React from "react";
 import { headers } from "next/headers";
 import { platformCollection, rawTenantCollection } from "@/lib/db/collections";
+import { listPaystackBanks } from "@/lib/payments/paystack";
 import { getEnv } from "@/lib/env";
 import { ShieldCheck } from "lucide-react";
 import { PaymentGatewayForm } from "./PaymentGatewayForm";
@@ -25,32 +26,41 @@ export default async function TenantAdminPaymentsPage({
   const proto = host.includes("localhost") ? "http" : "https";
   const webhookUrl = `${proto}://${host}/api/webhooks/paystack`;
 
-  const defaultProvider: PaymentProviderName =
-    config?.provider || (env.PAYSTACK_SECRET_KEY ? "paystack" : "paystack");
+  const banks = await listPaystackBanks(env.PAYSTACK_SECRET_KEY);
+
+  const defaultProvider: PaymentProviderName = config?.provider || "paystack";
+  const initialPayoutMode: "subaccount" | "custom_keys" =
+    config?.payoutMode ||
+    (config?.secretKeyEnc ? "custom_keys" : "subaccount");
 
   return (
     <div className="max-w-3xl space-y-8">
       <div>
-        <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Payment Gateway</h1>
+        <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Payouts &amp; Payment Gateway</h1>
         <p className="text-sm text-slate-500 mt-1">
-          Accept instant payments via Paystack (Cards, Bank Transfer, USSD, Mobile Money). Secret keys are encrypted at rest with AES-256-GCM.
+          Connect your bank account in 1 click for automatic Paystack payouts, or bring your own gateway API keys.
         </p>
       </div>
 
       <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-2xl flex items-center gap-3 text-indigo-900 text-sm">
         <ShieldCheck className="w-5 h-5 text-indigo-600 shrink-0" />
         <span>
-          <strong>Security Note:</strong> Client browsers never receive secret keys. All Paystack callbacks and HMAC-SHA512 webhooks are verified server-side before committing inventory.
+          <strong>Isolated Settlement Guarantee:</strong> Every store settles strictly to its own verified Paystack Subaccount or encrypted API key—funds never mix across stores.
         </span>
       </div>
 
       <PaymentGatewayForm
         tenantSlug={tenantSlug}
         initialProvider={defaultProvider}
+        initialPayoutMode={initialPayoutMode}
         initialMode={config?.mode || "test"}
         initialPublicKey={config?.publicKey || ""}
         hasSecretConfigured={Boolean(config?.secretKeyEnc)}
         hasWebhookConfigured={Boolean(config?.webhookSecretEnc)}
+        subaccountEnabledOnPlatform={Boolean(env.PAYSTACK_SECRET_KEY)}
+        platformFeePercent={env.PLATFORM_FEE_PERCENT}
+        existingSubaccount={config?.subaccount}
+        banks={banks}
         webhookUrl={webhookUrl}
       />
     </div>

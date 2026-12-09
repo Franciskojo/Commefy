@@ -21,6 +21,38 @@ interface PaystackApiEnvelope<T = Record<string, unknown>> {
   data?: T;
 }
 
+export interface PaystackBankOption {
+  name: string;
+  code: string;
+  country?: string;
+}
+
+export const FALLBACK_PAYSTACK_BANKS: readonly PaystackBankOption[] = [
+  { name: "Access Bank", code: "044" },
+  { name: "Citibank Nigeria", code: "023" },
+  { name: "Ecobank Nigeria", code: "050" },
+  { name: "Fidelity Bank", code: "070" },
+  { name: "First Bank of Nigeria", code: "011" },
+  { name: "First City Monument Bank (FCMB)", code: "214" },
+  { name: "Globus Bank", code: "00103" },
+  { name: "Guaranty Trust Bank (GTBank)", code: "058" },
+  { name: "Keystone Bank", code: "082" },
+  { name: "Kuda Bank", code: "50211" },
+  { name: "Moniepoint MFB", code: "50515" },
+  { name: "OPay Digital Services", code: "999992" },
+  { name: "PalmPay", code: "999991" },
+  { name: "Polaris Bank", code: "076" },
+  { name: "Providus Bank", code: "101" },
+  { name: "Stanbic IBTC Bank", code: "221" },
+  { name: "Standard Chartered Bank", code: "068" },
+  { name: "Sterling Bank", code: "232" },
+  { name: "Union Bank of Nigeria", code: "032" },
+  { name: "United Bank For Africa (UBA)", code: "033" },
+  { name: "Unity Bank", code: "215" },
+  { name: "Wema Bank", code: "035" },
+  { name: "Zenith Bank", code: "057" },
+];
+
 export class PaystackPaymentProvider implements PaymentProvider {
   readonly name = "paystack";
 
@@ -34,27 +66,36 @@ export class PaystackPaymentProvider implements PaymentProvider {
 
     const reference = `pstk_${input.orderId}_${Date.now()}`;
 
+    const payload: Record<string, unknown> = {
+      reference,
+      amount: input.amount, // Minor units (kobo, pesewas, cents)
+      currency: input.currency.toUpperCase(),
+      email: input.customerEmail.trim(),
+      callback_url: input.returnUrl,
+      channels: ["card", "bank", "ussd", "qr", "mobile_money", "bank_transfer"],
+      metadata: {
+        tenantId: input.tenantId,
+        orderId: input.orderId,
+        orderNumber: input.orderNumber,
+        ...(credentials.subaccountCode ? { payoutMode: "subaccount" } : {}),
+        ...(input.cancelUrl ? { cancel_action: input.cancelUrl } : {}),
+        ...(input.metadata || {}),
+      },
+    };
+
+    // Automatic split payment to merchant's verified bank subaccount
+    if (credentials.subaccountCode) {
+      payload.subaccount = credentials.subaccountCode;
+      payload.bearer = credentials.bearer || "subaccount";
+    }
+
     const res = await fetch(`${BASE_URL}/transaction/initialize`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${credentials.secretKey}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        reference,
-        amount: input.amount, // Minor units (kobo, pesewas, cents)
-        currency: input.currency.toUpperCase(),
-        email: input.customerEmail.trim(),
-        callback_url: input.returnUrl,
-        channels: ["card", "bank", "ussd", "qr", "mobile_money", "bank_transfer"],
-        metadata: {
-          tenantId: input.tenantId,
-          orderId: input.orderId,
-          orderNumber: input.orderNumber,
-          ...(input.cancelUrl ? { cancel_action: input.cancelUrl } : {}),
-          ...(input.metadata || {}),
-        },
-      }),
+      body: JSON.stringify(payload),
     });
 
     const json = (await res.json().catch(() => null)) as PaystackApiEnvelope<{
@@ -191,7 +232,7 @@ export class PaystackPaymentProvider implements PaymentProvider {
 }
 
 /**
- * Lightweight live validation of a Paystack secret key by calling Paystack's authenticated /integration/payment_session_timeout endpoint.
+ * Lightweight live validation of a Paystack secret key.
  */
 export async function verifyPaystackSecretKey(secretKey: string): Promise<{ valid: boolean; message?: string }> {
   const trimmed = secretKey.trim();
@@ -214,7 +255,144 @@ export async function verifyPaystackSecretKey(secretKey: string): Promise<{ vali
     }
     return { valid: true };
   } catch {
-    // If running in an offline/sandboxed dev environment without outbound internet, fall back to format validation
     return { valid: true };
   }
+}
+
+/**
+ * Fetches supported settlement banks from Paystack, falling back gracefully to built-in major banks if offline.
+ */
+export async function listPaystackBanks(secretKey?: string, country = "nigeria"): Promise<PaystackBankOption[]> {
+  if (!secretKey) return [...FALLBACK_PAYSTACK_BANKS];
+  try {
+    const res = await fetch(
+      `${BASE_URL}/bank?country=${encodeURIComponent(country)}&use_cursor=false&perPage=100`,
+      {
+        headers: { Authorization: `Bearer ${secretKey}` },
+        next: { revalidate: 3600 },
+      },
+    );
+    const json = (await res.json().catch(() => null)) as PaystackApiEnvelope<
+      Array<{ name: string; code: string; active?: boolean }>
+    > | null;
+
+    if (!res.ok || !json?.status || !Array.isArray(json.data) || json.data.length === 0) {
+      return [...FALLBACK_PAYSTACK_BANKS];
+    }
+
+    const seen = new Set<string>();
+    const banks: PaystackBankOption[] = [];
+    for (const b of json.data) {
+      if (b.active === false || !b.code || seen.has(b.code)) continue;
+      seen.add(b.code);
+      banks.push({ name: b.name, code: b.code });
+    }
+    return banks.sort((a, b) => a.name.localeCompare(b.name));
+  } catch {
+    return [...FALLBACK_PAYSTACK_BANKS];
+  }
+}
+
+/**
+ * Resolves a merchant's bank account number + bank code via Paystack's NUBAN lookup to verify account ownership.
+ */
+export async function resolvePaystackBankAccount(
+  secretKey: string,
+  accountNumber: string,
+  bankCode: string,
+): Promise<{ accountName: string; accountNumber: string }> {
+  const cleanAccount = accountNumber.replace(/\D/g, "");
+  if (cleanAccount.length < 10) {
+    throw Errors.validation("Account number must be at least 10 digits.");
+  }
+  if (!bankCode) {
+    throw Errors.validation("Please select a settlement bank.");
+  }
+
+  const res = await fetch(
+    `${BASE_URL}/bank/resolve?account_number=${encodeURIComponent(cleanAccount)}&bank_code=${encodeURIComponent(bankCode)}`,
+    {
+      method: "GET",
+      headers: { Authorization: `Bearer ${secretKey}` },
+      cache: "no-store",
+    },
+  );
+
+  const json = (await res.json().catch(() => null)) as PaystackApiEnvelope<{
+    account_number?: string;
+    account_name?: string;
+  }> | null;
+
+  if (!res.ok || !json?.status || !json.data?.account_name) {
+    throw Errors.validation(
+      json?.message || "Could not verify bank account name. Please check the bank and account number.",
+    );
+  }
+
+  return {
+    accountName: json.data.account_name,
+    accountNumber: json.data.account_number || cleanAccount,
+  };
+}
+
+/**
+ * Creates or updates a dedicated Paystack Subaccount (`ACCT_xxxx`) for a tenant store so Paystack
+ * settles sales directly into the merchant's bank account while retaining Commefy's platform commission.
+ */
+export async function createOrUpdatePaystackSubaccount(
+  secretKey: string,
+  params: {
+    existingSubaccountCode?: string;
+    businessName: string;
+    bankCode: string;
+    accountNumber: string;
+    percentageCharge: number;
+    primaryContactEmail?: string;
+    tenantId: string;
+  },
+): Promise<{
+  subaccountCode: string;
+  accountName: string;
+  bankName?: string;
+}> {
+  const cleanAccount = params.accountNumber.replace(/\D/g, "");
+  const isUpdate = Boolean(params.existingSubaccountCode);
+  const url = isUpdate
+    ? `${BASE_URL}/subaccount/${encodeURIComponent(params.existingSubaccountCode!)}`
+    : `${BASE_URL}/subaccount`;
+
+  const res = await fetch(url, {
+    method: isUpdate ? "PUT" : "POST",
+    headers: {
+      Authorization: `Bearer ${secretKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      business_name: params.businessName.trim(),
+      settlement_bank: params.bankCode.trim(),
+      account_number: cleanAccount,
+      percentage_charge: params.percentageCharge,
+      primary_contact_email: params.primaryContactEmail,
+      description: `Commefy Store Subaccount (${params.tenantId})`,
+    }),
+  });
+
+  const json = (await res.json().catch(() => null)) as PaystackApiEnvelope<{
+    subaccount_code?: string;
+    account_name?: string;
+    settlement_bank?: string;
+    business_name?: string;
+  }> | null;
+
+  if (!res.ok || !json?.status || !json.data?.subaccount_code) {
+    throw Errors.payment(
+      json?.message || "Failed to provision Paystack Subaccount for this bank account.",
+    );
+  }
+
+  return {
+    subaccountCode: json.data.subaccount_code,
+    accountName: json.data.account_name || params.businessName,
+    bankName: json.data.settlement_bank,
+  };
 }

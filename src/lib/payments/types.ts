@@ -73,4 +73,8 @@ export interface PaymentCredentials {
   secretKey: string;
   webhookSecret?: string;
   mode: "test" | "live";
+  /** Optional Paystack Subaccount code (ACCT_xxx) for automatic merchant split payout + platform commission */
+  subaccountCode?: string;
+  /** Who bears Paystack gateway fees on split transactions */
+  bearer?: "account" | "subaccount";
 }
