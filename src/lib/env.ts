@@ -76,14 +76,20 @@ const schema = z
 
     REQUIRE_PLATFORM_MFA: bool.optional(),
 
-    EMAIL_PROVIDER: z.enum(["log", "resend"]).default("log"),
+    EMAIL_PROVIDER: z.enum(["log", "smtp", "resend"]).default("log"),
     EMAIL_FROM: z.string().min(3).default("Commefy <no-reply@localhost>"),
     RESEND_API_KEY: z.string().optional(),
+    SMTP_HOST: z.string().trim().optional(),
+    SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(465),
+    SMTP_USER: z.string().trim().optional(),
+    SMTP_PASS: z.string().trim().optional(),
+    SMTP_FROM_EMAIL: z.string().trim().optional(),
+    SMTP_FROM_NAME: z.string().trim().default("Commefy"),
 
     STORAGE_PROVIDER: z.enum(["mongo", "cloudinary"]).default("mongo"),
-    CLOUDINARY_CLOUD_NAME: z.string().optional(),
-    CLOUDINARY_API_KEY: z.string().optional(),
-    CLOUDINARY_API_SECRET: z.string().optional(),
+    CLOUDINARY_CLOUD_NAME: z.string().trim().optional(),
+    CLOUDINARY_API_KEY: z.string().trim().optional(),
+    CLOUDINARY_API_SECRET: z.string().trim().optional(),
     UPLOAD_MAX_BYTES: z.coerce.number().int().min(1024).max(20_000_000).default(5_000_000),
 
     PAYMENTS_ALLOW_MOCK: bool.optional(),
@@ -110,6 +116,11 @@ const schema = z
     const prod = env.APP_ENV === "production";
     if (env.EMAIL_PROVIDER === "resend" && !env.RESEND_API_KEY) {
       ctx.addIssue({ code: "custom", path: ["RESEND_API_KEY"], message: "required when EMAIL_PROVIDER=resend" });
+    }
+    if (env.EMAIL_PROVIDER === "smtp") {
+      for (const k of ["SMTP_HOST", "SMTP_USER", "SMTP_PASS"] as const) {
+        if (!env[k]) ctx.addIssue({ code: "custom", path: [k], message: "required when EMAIL_PROVIDER=smtp" });
+      }
     }
     if (env.STORAGE_PROVIDER === "cloudinary") {
       for (const k of ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"] as const) {

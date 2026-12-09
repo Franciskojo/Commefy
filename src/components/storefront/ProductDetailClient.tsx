@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { formatMoney } from "@/lib/money";
 import { useCart } from "./CartContext";
 import { ShoppingBag, Check, Shield, Truck, RotateCcw, MessageCircle, Share2 } from "lucide-react";
@@ -50,6 +50,11 @@ export function ProductDetailClient({
   const [quantity, setQuantity] = useState(1);
   const [addedAnimation, setAddedAnimation] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [origin, setOrigin] = useState("");
+
+  useEffect(() => {
+    setOrigin(window.location.origin);
+  }, []);
 
   const selectedVariant = product.variants[selectedVariantIndex] || product.variants[0];
   const hasSale =
@@ -226,10 +231,7 @@ export function ProductDetailClient({
         <div className="flex flex-col sm:flex-row gap-3">
           {whatsappNumber &&
             (() => {
-              const currentUrl =
-                typeof window !== "undefined"
-                  ? window.location.href
-                  : `/store/${storeSlug}/products/${product.slug}`;
+              const currentUrl = `${origin}/store/${storeSlug}/products/${product.slug}`;
               const waOrderUrl = buildProductWhatsAppOrderUrl({
                 whatsappPhone: whatsappNumber,
                 storeName: storeName || storeSlug,

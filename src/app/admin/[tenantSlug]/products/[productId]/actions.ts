@@ -45,16 +45,26 @@ export async function updateProductAction(formData: FormData) {
 
     const images: ProductImage[] = [];
     for (let i = 0; i < 10; i++) {
-      const url = formData.get(`images[${i}][url]`) as string | null;
+      let url = formData.get(`images[${i}][url]`) as string | null;
       if (!url) continue;
       const mediaIdStr = formData.get(`images[${i}][mediaId]`) as string | null;
       const alt = ((formData.get(`images[${i}][alt]`) as string | null) || name).trim();
+      const mediaObjectId =
+        mediaIdStr && ObjectId.isValid(mediaIdStr) ? new ObjectId(mediaIdStr) : undefined;
+
+      if (url.startsWith("media:") && mediaObjectId) {
+        const mediaDoc = await db.media.findOne({ _id: mediaObjectId });
+        if (mediaDoc?.url) {
+          url = mediaDoc.url;
+        } else {
+          continue;
+        }
+      }
+
       images.push({
         url,
         alt,
-        ...(mediaIdStr && ObjectId.isValid(mediaIdStr)
-          ? { mediaId: new ObjectId(mediaIdStr) }
-          : {}),
+        ...(mediaObjectId ? { mediaId: mediaObjectId } : {}),
       });
     }
 

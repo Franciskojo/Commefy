@@ -362,12 +362,26 @@ export async function confirmOrderPayment(params: {
     }
   });
 
-  // 5. Send confirmation email asynchronously
+  // 5. Send confirmation email to customer + paid order alert to store owner asynchronously
+  const settings = await db.storeSettings.findOne({});
+  const storeName = settings?.storeName || "Store";
+  const itemSummary = order.items
+    .map((it) => `- ${it.name} (${it.variantTitle}) x${it.quantity}: ${formatMoney(it.lineTotal, order.currency)}`)
+    .join("\n");
+
   sendEmail({
     to: order.email,
-    subject: `Order Confirmation #${order.orderNumber}`,
-    text: `Thank you for your order! Your payment of ${formatMoney(order.total, order.currency)} has been received. Order #${order.orderNumber} is now being processed.`,
+    subject: `${storeName} — Order Confirmation #${order.orderNumber}`,
+    text: `Thank you for your order at ${storeName}!\n\nYour payment of ${formatMoney(order.total, order.currency)} has been verified.\n\nItems:\n${itemSummary}\n\nDelivery to: ${order.shippingAddress.name}, ${order.shippingAddress.line1}, ${order.shippingAddress.city}.`,
   }).catch((err) => console.error("Email send failed:", err));
+
+  if (settings?.contact?.email) {
+    sendEmail({
+      to: settings.contact.email,
+      subject: `New Paid Order #${order.orderNumber} (${formatMoney(order.total, order.currency)})`,
+      text: `You received a new paid order on ${storeName}!\n\nOrder: #${order.orderNumber}\nCustomer: ${order.shippingAddress.name} (${order.email})\nTotal Paid: ${formatMoney(order.total, order.currency)}\n\nItems:\n${itemSummary}`,
+    }).catch(() => {});
+  }
 
   // 6. Record audit log
   await recordAudit({

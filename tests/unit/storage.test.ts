@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { validateImageMagicBytes } from "@/lib/storage/service";
+import { validateImageMagicBytes, computeCloudinarySignature } from "@/lib/storage/service";
 
 describe("File Upload Magic Byte Sniffing", () => {
   it("detects valid PNG signatures", () => {
@@ -42,5 +42,19 @@ describe("File Upload Magic Byte Sniffing", () => {
     // Shell script disguised as png
     const sh = Buffer.from("#!/bin/bash\necho bad\n", "utf8");
     expect(validateImageMagicBytes(sh).valid).toBe(false);
+  });
+
+  it("computes deterministic Cloudinary signed-upload SHA-1 signatures regardless of key order", () => {
+    const sig1 = computeCloudinarySignature(
+      { timestamp: 1315060510, public_id: "sample" },
+      "abcd",
+    );
+    const sig2 = computeCloudinarySignature(
+      { public_id: "sample", timestamp: 1315060510 },
+      "abcd",
+    );
+    // SHA-1("public_id=sample&timestamp=1315060510abcd")
+    expect(sig1).toBe("c3470533147774275dd37996cc4d0e68fd03cd4f");
+    expect(sig2).toBe(sig1);
   });
 });

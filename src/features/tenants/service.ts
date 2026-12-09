@@ -9,6 +9,7 @@ import { recordAudit } from "@/lib/audit";
 import { createSession } from "@/lib/auth/session";
 import { setSessionCookie, USER_SESSION_COOKIE } from "@/lib/auth/cookies";
 import { randomToken } from "@/lib/security/crypto";
+import { sendEmail } from "@/lib/email/service";
 import type { TenantDoc, UserDoc, StoreSettingsDoc, SubscriptionDoc } from "@/lib/db/types";
 import type { CurrencyCode } from "@/lib/money";
 
@@ -213,6 +214,17 @@ export async function registerTenant(input: RegisterTenantInput): Promise<{
     metadata: { slug: baseSlug, storeName: input.storeName },
     ip: input.ip,
   });
+
+  // 6. Welcome email to merchant owner (awaited inside try/catch so serverless functions complete SMTP delivery before redirect)
+  try {
+    await sendEmail({
+      to: email,
+      subject: `Welcome to Commefy — ${input.storeName.trim()} is Live!`,
+      text: `Hi ${input.ownerName.trim()},\n\nWelcome to Commefy! Your online store "${input.storeName.trim()}" (/store/${baseSlug}) has been created and is ready for business.\n\nQuick start checklist:\n1. Upload your first products in /admin/${baseSlug}/products\n2. Connect your bank account in 1 click for automatic Paystack payouts in /admin/${baseSlug}/payments\n3. Add your WhatsApp sales number in /admin/${baseSlug}/settings\n\nHappy selling!\n— The Commefy Team`,
+    });
+  } catch {
+    // Do not fail registration if mail server is unreachable
+  }
 
   return {
     tenant: tenantDoc,

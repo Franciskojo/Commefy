@@ -148,14 +148,18 @@ export function ImageUploader({
 
   return (
     <div className="space-y-3">
-      {/* Hidden inputs — submitted with the form */}
-      {images.map((img, i) => (
-        <React.Fragment key={i}>
-          <input type="hidden" name={`${fieldName}[${i}][url]`} value={img.url} />
-          <input type="hidden" name={`${fieldName}[${i}][mediaId]`} value={img.mediaId} />
-          <input type="hidden" name={`${fieldName}[${i}][alt]`} value={img.alt} />
-        </React.Fragment>
-      ))}
+      {/* Hidden inputs — submitted with the form (avoid re-posting multi-MB base64 data URIs when mediaId is stored on server) */}
+      {images.map((img, i) => {
+        const compactUrl =
+          img.url.startsWith("data:") && img.mediaId ? `media:${img.mediaId}` : img.url;
+        return (
+          <React.Fragment key={i}>
+            <input type="hidden" name={`${fieldName}[${i}][url]`} value={compactUrl} />
+            <input type="hidden" name={`${fieldName}[${i}][mediaId]`} value={img.mediaId} />
+            <input type="hidden" name={`${fieldName}[${i}][alt]`} value={img.alt} />
+          </React.Fragment>
+        );
+      })}
 
       {/* Drop zone */}
       {canUploadMore && (

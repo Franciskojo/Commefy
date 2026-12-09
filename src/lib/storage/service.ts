@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { type ObjectId } from "mongodb";
 import { getEnv } from "@/lib/env";
 import { Errors } from "@/lib/errors";
@@ -60,6 +61,24 @@ export function validateImageMagicBytes(buffer: Buffer): { valid: boolean; mime?
   return { valid: false };
 }
 
+/**
+ * Computes Cloudinary's authenticated REST upload signature over sorted non-empty parameters.
+ */
+export function computeCloudinarySignature(
+  paramsToSign: Record<string, string | number>,
+  apiSecret: string,
+): string {
+  const serialized = Object.keys(paramsToSign)
+    .sort()
+    .filter((k) => paramsToSign[k] !== "" && paramsToSign[k] !== undefined)
+    .map((k) => `${k}=${paramsToSign[k]}`)
+    .join("&");
+
+  return createHash("sha1")
+    .update(`${serialized}${apiSecret}`)
+    .digest("hex");
+}
+
 export async function uploadImage(params: {
   tenantId: ObjectId;
   actorUserId: ObjectId;
@@ -80,30 +99,55 @@ export async function uploadImage(params: {
   const mime = magic.mime;
   const ext = mime.split("/")[1];
   const randomKey = randomToken(16);
-  const storageKey = `tenants/${params.tenantId.toHexString()}/${randomKey}.${ext}`;
+  const folder = `commefy/tenants/${params.tenantId.toHexString()}`;
+  const storageKey = `${folder}/${randomKey}.${ext}`;
 
   let url: string;
+  let width = 800;
+  let height = 800;
   let provider: "mongo" | "cloudinary" = "mongo";
 
-  if (env.STORAGE_PROVIDER === "cloudinary" && env.CLOUDINARY_CLOUD_NAME && env.CLOUDINARY_API_KEY) {
+  if (
+    env.STORAGE_PROVIDER === "cloudinary" &&
+    env.CLOUDINARY_CLOUD_NAME &&
+    env.CLOUDINARY_API_KEY &&
+    env.CLOUDINARY_API_SECRET
+  ) {
     provider = "cloudinary";
     const endpoint = `https://api.cloudinary.com/v1_1/${env.CLOUDINARY_CLOUD_NAME}/image/upload`;
+    const timestamp = Math.floor(Date.now() / 1000);
+    const signature = computeCloudinarySignature(
+      {
+        folder,
+        public_id: randomKey,
+        timestamp,
+      },
+      env.CLOUDINARY_API_SECRET,
+    );
+
     const formData = new FormData();
     const blob = new Blob([new Uint8Array(params.buffer)], { type: mime });
     formData.append("file", blob, `${randomKey}.${ext}`);
-    formData.append("public_id", storageKey.replace(/\.[^.]+$/, ""));
+    formData.append("folder", folder);
+    formData.append("public_id", randomKey);
+    formData.append("timestamp", String(timestamp));
     formData.append("api_key", env.CLOUDINARY_API_KEY);
+    formData.append("signature", signature);
 
     const res = await fetch(endpoint, {
       method: "POST",
       body: formData,
     });
 
-    if (!res.ok) {
-      throw Errors.internal("Failed to upload image to Cloudinary");
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.secure_url) {
+      const reason = data?.error?.message || `HTTP ${res.status}`;
+      throw Errors.internal(`Cloudinary upload failed: ${reason}`);
     }
-    const data = await res.json();
+
     url = data.secure_url;
+    if (typeof data.width === "number") width = data.width;
+    if (typeof data.height === "number") height = data.height;
   } else {
     // Default mongo/base64 data-URI provider for zero-config local dev & tests
     const base64 = params.buffer.toString("base64");
@@ -118,8 +162,8 @@ export async function uploadImage(params: {
     url,
     mime,
     bytes: params.buffer.length,
-    width: 800,
-    height: 800,
+    width,
+    height,
     status: "attached",
     createdBy: params.actorUserId,
     createdAt: new Date(),

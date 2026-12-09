@@ -6,6 +6,7 @@ import { createSession } from "@/lib/auth/session";
 import { setSessionCookie, getCustomerCookieName } from "@/lib/auth/cookies";
 import { Errors } from "@/lib/errors";
 import { recordAudit } from "@/lib/audit";
+import { sendEmail } from "@/lib/email/service";
 import type { CustomerDoc } from "@/lib/db/types";
 
 export async function registerCustomer(params: {
@@ -76,6 +77,18 @@ export async function registerCustomer(params: {
     target: { type: "customer", id: customerId.toHexString() },
     ip: params.ip,
   });
+
+  try {
+    const settings = await db.storeSettings.findOne({});
+    const storeName = settings?.storeName || "our store";
+    await sendEmail({
+      to: email,
+      subject: `Welcome to ${storeName}!`,
+      text: `Hi ${params.name.trim()},\n\nThank you for creating an account with ${storeName}.\n\nYou can now enjoy faster checkout, view your order history, and track deliveries anytime from your account dashboard.`,
+    });
+  } catch {
+    // Non-fatal if SMTP is unreachable
+  }
 
   return { customer: customerDoc, token };
 }
