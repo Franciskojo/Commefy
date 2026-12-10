@@ -21,37 +21,111 @@ interface PaystackApiEnvelope<T = Record<string, unknown>> {
   data?: T;
 }
 
+export type PaystackCountry = "ghana" | "nigeria" | "kenya" | "south africa";
+
 export interface PaystackBankOption {
   name: string;
   code: string;
   country?: string;
+  type?: string;
 }
 
-export const FALLBACK_PAYSTACK_BANKS: readonly PaystackBankOption[] = [
-  { name: "Access Bank", code: "044" },
-  { name: "Citibank Nigeria", code: "023" },
-  { name: "Ecobank Nigeria", code: "050" },
-  { name: "Fidelity Bank", code: "070" },
-  { name: "First Bank of Nigeria", code: "011" },
-  { name: "First City Monument Bank (FCMB)", code: "214" },
-  { name: "Globus Bank", code: "00103" },
-  { name: "Guaranty Trust Bank (GTBank)", code: "058" },
-  { name: "Keystone Bank", code: "082" },
-  { name: "Kuda Bank", code: "50211" },
-  { name: "Moniepoint MFB", code: "50515" },
-  { name: "OPay Digital Services", code: "999992" },
-  { name: "PalmPay", code: "999991" },
-  { name: "Polaris Bank", code: "076" },
-  { name: "Providus Bank", code: "101" },
-  { name: "Stanbic IBTC Bank", code: "221" },
-  { name: "Standard Chartered Bank", code: "068" },
-  { name: "Sterling Bank", code: "232" },
-  { name: "Union Bank of Nigeria", code: "032" },
-  { name: "United Bank For Africa (UBA)", code: "033" },
-  { name: "Unity Bank", code: "215" },
-  { name: "Wema Bank", code: "035" },
-  { name: "Zenith Bank", code: "057" },
+export function currencyToPaystackCountry(currency?: string): PaystackCountry {
+  switch ((currency || "").toUpperCase()) {
+    case "GHS":
+      return "ghana";
+    case "KES":
+      return "kenya";
+    case "ZAR":
+      return "south africa";
+    case "NGN":
+      return "nigeria";
+    default:
+      return "ghana";
+  }
+}
+
+export const FALLBACK_GHANA_BANKS: readonly PaystackBankOption[] = [
+  { name: "MTN Mobile Money (MoMo)", code: "MTN", country: "ghana", type: "mobile_money" },
+  { name: "Telecel Cash (Vodafone)", code: "VOD", country: "ghana", type: "mobile_money" },
+  { name: "AT Money (AirtelTigo)", code: "ATL", country: "ghana", type: "mobile_money" },
+  { name: "Absa Bank Ghana", code: "GH030100", country: "ghana", type: "ghipss" },
+  { name: "Access Bank Ghana", code: "GH280100", country: "ghana", type: "ghipss" },
+  { name: "Agricultural Development Bank (ADB)", code: "GH080100", country: "ghana", type: "ghipss" },
+  { name: "CalBank", code: "GH140100", country: "ghana", type: "ghipss" },
+  { name: "Consolidated Bank Ghana (CBG)", code: "GH340100", country: "ghana", type: "ghipss" },
+  { name: "Ecobank Ghana", code: "GH130100", country: "ghana", type: "ghipss" },
+  { name: "Fidelity Bank Ghana", code: "GH240100", country: "ghana", type: "ghipss" },
+  { name: "First Atlantic Bank", code: "GH170100", country: "ghana", type: "ghipss" },
+  { name: "First National Bank Ghana", code: "GH330100", country: "ghana", type: "ghipss" },
+  { name: "GCB Bank", code: "GH040100", country: "ghana", type: "ghipss" },
+  { name: "Guaranty Trust Bank (GTBank Ghana)", code: "GH230100", country: "ghana", type: "ghipss" },
+  { name: "National Investment Bank (NIB)", code: "GH050100", country: "ghana", type: "ghipss" },
+  { name: "Prudential Bank", code: "GH180100", country: "ghana", type: "ghipss" },
+  { name: "Republic Bank Ghana", code: "GH110100", country: "ghana", type: "ghipss" },
+  { name: "Societe Generale Ghana", code: "GH090100", country: "ghana", type: "ghipss" },
+  { name: "Stanbic Bank Ghana", code: "GH190100", country: "ghana", type: "ghipss" },
+  { name: "Standard Chartered Bank Ghana", code: "GH020100", country: "ghana", type: "ghipss" },
+  { name: "United Bank for Africa (UBA Ghana)", code: "GH060100", country: "ghana", type: "ghipss" },
+  { name: "Zenith Bank Ghana", code: "GH120100", country: "ghana", type: "ghipss" },
 ];
+
+export const FALLBACK_NIGERIA_BANKS: readonly PaystackBankOption[] = [
+  { name: "Access Bank", code: "044", country: "nigeria" },
+  { name: "Citibank Nigeria", code: "023", country: "nigeria" },
+  { name: "Ecobank Nigeria", code: "050", country: "nigeria" },
+  { name: "Fidelity Bank", code: "070", country: "nigeria" },
+  { name: "First Bank of Nigeria", code: "011", country: "nigeria" },
+  { name: "First City Monument Bank (FCMB)", code: "214", country: "nigeria" },
+  { name: "Globus Bank", code: "00103", country: "nigeria" },
+  { name: "Guaranty Trust Bank (GTBank)", code: "058", country: "nigeria" },
+  { name: "Keystone Bank", code: "082", country: "nigeria" },
+  { name: "Kuda Bank", code: "50211", country: "nigeria" },
+  { name: "Moniepoint MFB", code: "50515", country: "nigeria" },
+  { name: "OPay Digital Services", code: "999992", country: "nigeria" },
+  { name: "PalmPay", code: "999991", country: "nigeria" },
+  { name: "Polaris Bank", code: "076", country: "nigeria" },
+  { name: "Providus Bank", code: "101", country: "nigeria" },
+  { name: "Stanbic IBTC Bank", code: "221", country: "nigeria" },
+  { name: "Standard Chartered Bank", code: "068", country: "nigeria" },
+  { name: "Sterling Bank", code: "232", country: "nigeria" },
+  { name: "Union Bank of Nigeria", code: "032", country: "nigeria" },
+  { name: "United Bank For Africa (UBA)", code: "033", country: "nigeria" },
+  { name: "Unity Bank", code: "215", country: "nigeria" },
+  { name: "Wema Bank", code: "035", country: "nigeria" },
+  { name: "Zenith Bank", code: "057", country: "nigeria" },
+];
+
+export const FALLBACK_KENYA_BANKS: readonly PaystackBankOption[] = [
+  { name: "M-PESA", code: "MPESA", country: "kenya", type: "mobile_money" },
+  { name: "Equity Bank Kenya", code: "68", country: "kenya" },
+  { name: "KCB Bank Kenya", code: "01", country: "kenya" },
+  { name: "Co-operative Bank of Kenya", code: "11", country: "kenya" },
+  { name: "NCBA Bank Kenya", code: "07", country: "kenya" },
+  { name: "Absa Bank Kenya", code: "03", country: "kenya" },
+  { name: "Stanbic Bank Kenya", code: "31", country: "kenya" },
+];
+
+export const FALLBACK_SA_BANKS: readonly PaystackBankOption[] = [
+  { name: "Standard Bank South Africa", code: "051001", country: "south africa" },
+  { name: "First National Bank (FNB)", code: "250655", country: "south africa" },
+  { name: "Absa Bank South Africa", code: "632005", country: "south africa" },
+  { name: "Nedbank", code: "198765", country: "south africa" },
+  { name: "Capitec Bank", code: "470010", country: "south africa" },
+];
+
+export function getFallbackBanks(country: PaystackCountry): PaystackBankOption[] {
+  switch (country) {
+    case "ghana":
+      return [...FALLBACK_GHANA_BANKS];
+    case "kenya":
+      return [...FALLBACK_KENYA_BANKS];
+    case "south africa":
+      return [...FALLBACK_SA_BANKS];
+    default:
+      return [...FALLBACK_NIGERIA_BANKS];
+  }
+}
 
 export class PaystackPaymentProvider implements PaymentProvider {
   readonly name = "paystack";
@@ -260,10 +334,14 @@ export async function verifyPaystackSecretKey(secretKey: string): Promise<{ vali
 }
 
 /**
- * Fetches supported settlement banks from Paystack, falling back gracefully to built-in major banks if offline.
+ * Fetches supported settlement banks (and Mobile Money providers for Ghana/Kenya) from Paystack,
+ * falling back gracefully to built-in country bank lists if offline or unconfigured.
  */
-export async function listPaystackBanks(secretKey?: string, country = "nigeria"): Promise<PaystackBankOption[]> {
-  if (!secretKey) return [...FALLBACK_PAYSTACK_BANKS];
+export async function listPaystackBanks(
+  secretKey?: string,
+  country: PaystackCountry = "ghana",
+): Promise<PaystackBankOption[]> {
+  if (!secretKey) return getFallbackBanks(country);
   try {
     const res = await fetch(
       `${BASE_URL}/bank?country=${encodeURIComponent(country)}&use_cursor=false&perPage=100`,
@@ -273,11 +351,11 @@ export async function listPaystackBanks(secretKey?: string, country = "nigeria")
       },
     );
     const json = (await res.json().catch(() => null)) as PaystackApiEnvelope<
-      Array<{ name: string; code: string; active?: boolean }>
+      Array<{ name: string; code: string; active?: boolean; type?: string }>
     > | null;
 
     if (!res.ok || !json?.status || !Array.isArray(json.data) || json.data.length === 0) {
-      return [...FALLBACK_PAYSTACK_BANKS];
+      return getFallbackBanks(country);
     }
 
     const seen = new Set<string>();
@@ -285,16 +363,22 @@ export async function listPaystackBanks(secretKey?: string, country = "nigeria")
     for (const b of json.data) {
       if (b.active === false || !b.code || seen.has(b.code)) continue;
       seen.add(b.code);
-      banks.push({ name: b.name, code: b.code });
+      banks.push({ name: b.name, code: b.code, country, type: b.type });
     }
-    return banks.sort((a, b) => a.name.localeCompare(b.name));
+    return banks.sort((a, b) => {
+      // Put Mobile Money at the top for Ghana/Kenya convenience
+      const aMomo = a.type === "mobile_money" ? 0 : 1;
+      const bMomo = b.type === "mobile_money" ? 0 : 1;
+      if (aMomo !== bMomo) return aMomo - bMomo;
+      return a.name.localeCompare(b.name);
+    });
   } catch {
-    return [...FALLBACK_PAYSTACK_BANKS];
+    return getFallbackBanks(country);
   }
 }
 
 /**
- * Resolves a merchant's bank account number + bank code via Paystack's NUBAN lookup to verify account ownership.
+ * Resolves a merchant's bank account or Mobile Money number + bank code via Paystack to verify account ownership.
  */
 export async function resolvePaystackBankAccount(
   secretKey: string,
@@ -302,11 +386,11 @@ export async function resolvePaystackBankAccount(
   bankCode: string,
 ): Promise<{ accountName: string; accountNumber: string }> {
   const cleanAccount = accountNumber.replace(/\D/g, "");
-  if (cleanAccount.length < 10) {
-    throw Errors.validation("Account number must be at least 10 digits.");
+  if (cleanAccount.length < 9 || cleanAccount.length > 16) {
+    throw Errors.validation("Account or Mobile Money number must be between 9 and 16 digits.");
   }
   if (!bankCode) {
-    throw Errors.validation("Please select a settlement bank.");
+    throw Errors.validation("Please select a settlement bank or mobile money provider.");
   }
 
   const res = await fetch(

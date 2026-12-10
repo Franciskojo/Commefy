@@ -19,7 +19,7 @@ import {
   Loader2,
 } from "lucide-react";
 import type { PaymentProviderName, PaystackSubaccountInfo } from "@/lib/db/types";
-import type { PaystackBankOption } from "@/lib/payments/paystack";
+import type { PaystackBankOption, PaystackCountry } from "@/lib/payments/paystack";
 
 interface PaymentGatewayFormProps {
   tenantSlug: string;
@@ -32,6 +32,7 @@ interface PaymentGatewayFormProps {
   subaccountEnabledOnPlatform: boolean;
   platformFeePercent: number;
   existingSubaccount?: PaystackSubaccountInfo;
+  initialCountry: PaystackCountry;
   banks: PaystackBankOption[];
   webhookUrl: string;
 }
@@ -47,7 +48,8 @@ export function PaymentGatewayForm({
   subaccountEnabledOnPlatform,
   platformFeePercent,
   existingSubaccount,
-  banks,
+  initialCountry,
+  banks: initialBanks,
   webhookUrl,
 }: PaymentGatewayFormProps) {
   const [keyState, keyFormAction, isKeyPending] = useActionState(savePaymentConfigAction, {});
@@ -77,50 +79,75 @@ export function PaymentGatewayForm({
   const [mode, setMode] = useState<"test" | "live">(initialMode);
   const [copied, setCopied] = useState(false);
 
-  // Live bank account resolution state
-  const [bankCode, setBankCode] = useState(existingSubaccount?.bankCode || banks[0]?.code || "058");
+  // Live country + bank list + account resolution state
+  const [country, setCountry] = useState<PaystackCountry>(initialCountry);
+  const [banks, setBanks] = useState<PaystackBankOption[]>(initialBanks);
+  const [loadingBanks, setLoadingBanks] = useState(false);
+  const [bankCode, setBankCode] = useState(existingSubaccount?.bankCode || initialBanks[0]?.code || "");
   const [accountNumber, setAccountNumber] = useState("");
   const [resolvedName, setResolvedName] = useState<string | null>(null);
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [resolving, setResolving] = useState(false);
 
+  const handleCountryChange = async (nextCountry: PaystackCountry) => {
+    setCountry(nextCountry);
+    setResolvedName(null);
+    setResolveError(null);
+    setLoadingBanks(true);
+    try {
+      const res = await fetch(
+        `/api/admin/${tenantSlug}/paystack/banks?country=${encodeURIComponent(nextCountry)}`,
+        { credentials: "same-origin" },
+      );
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && Array.isArray(data.banks) && data.banks.length > 0) {
+        setBanks(data.banks);
+        setBankCode(data.banks[0].code);
+      }
+    } finally {
+      setLoadingBanks(false);
+    }
+  };
+
   useEffect(() => {
     const clean = accountNumber.replace(/\D/g, "");
-    if (clean.length !== 10 || !bankCode || !subaccountEnabledOnPlatform) {
+    if (clean.length < 10 || !bankCode || !subaccountEnabledOnPlatform) {
       setResolvedName(null);
       setResolveError(null);
       return;
     }
 
     let active = true;
-    setResolving(true);
-    setResolveError(null);
+    const debounce = setTimeout(() => {
+      setResolving(true);
+      setResolveError(null);
 
-    fetch(`/api/admin/${tenantSlug}/paystack/resolve-account`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ accountNumber: clean, bankCode }),
-    })
-      .then(async (res) => {
-        const data = await res.json().catch(() => ({}));
-        if (!active) return;
-        setResolving(false);
-        if (res.ok && data.accountName) {
-          setResolvedName(data.accountName);
-          setResolveError(null);
-        } else {
-          setResolvedName(null);
-          setResolveError(data?.error?.message || "Could not verify account number");
-        }
+      fetch(`/api/admin/${tenantSlug}/paystack/resolve-account`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ accountNumber: clean, bankCode }),
       })
-      .catch(() => {
-        if (active) {
+        .then(async (res) => {
+          const data = await res.json().catch(() => ({}));
+          if (!active) return;
           setResolving(false);
-        }
-      });
+          if (res.ok && data.accountName) {
+            setResolvedName(data.accountName);
+            setResolveError(null);
+          } else {
+            setResolvedName(null);
+            setResolveError(data?.error?.message || "Could not auto-verify account name");
+          }
+        })
+        .catch(() => {
+          if (active) setResolving(false);
+        });
+    }, 450);
 
     return () => {
       active = false;
+      clearTimeout(debounce);
     };
   }, [accountNumber, bankCode, subaccountEnabledOnPlatform, tenantSlug]);
 
@@ -266,16 +293,34 @@ export function PaymentGatewayForm({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                    Settlement Bank *
+                    Country *
+                  </label>
+                  <select
+                    name="country"
+                    value={country}
+                    onChange={(e) => handleCountryChange(e.target.value as PaystackCountry)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="ghana">Ghana (GHS — Banks &amp; MoMo)</option>
+                    <option value="nigeria">Nigeria (NGN)</option>
+                    <option value="kenya">Kenya (KES — Banks &amp; M-PESA)</option>
+                    <option value="south africa">South Africa (ZAR)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                    Settlement Bank / MoMo *
                   </label>
                   <select
                     name="bankCode"
                     value={bankCode}
+                    disabled={loadingBanks}
                     onChange={(e) => setBankCode(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-60"
                   >
                     {banks.map((b) => (
                       <option key={b.code} value={b.code}>
@@ -287,14 +332,18 @@ export function PaymentGatewayForm({
 
                 <div>
                   <Input
-                    label="10-Digit Account Number *"
+                    label="Account / MoMo Number *"
                     name="accountNumber"
                     required
-                    maxLength={10}
+                    maxLength={16}
                     value={accountNumber}
                     onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, ""))}
-                    placeholder="0123456789"
-                    helperText="Account holder name is verified automatically."
+                    placeholder={country === "ghana" ? "024xxxxxxx or 13-digit acct" : "0123456789"}
+                    helperText={
+                      country === "ghana"
+                        ? "Enter 10-digit MoMo or 13-digit Ghana bank account."
+                        : "Account holder name is verified automatically."
+                    }
                   />
                 </div>
               </div>

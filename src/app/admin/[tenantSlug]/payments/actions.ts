@@ -9,6 +9,7 @@ import {
   resolvePaystackBankAccount,
   createOrUpdatePaystackSubaccount,
   listPaystackBanks,
+  type PaystackCountry,
 } from "@/lib/payments/paystack";
 import { recordAudit } from "@/lib/audit";
 import { getEnv } from "@/lib/env";
@@ -41,29 +42,39 @@ export async function connectPaystackSubaccountAction(
       );
     }
 
+    const country = ((formData.get("country") as string) || "ghana").toLowerCase() as PaystackCountry;
     const bankCode = ((formData.get("bankCode") as string) || "").trim();
     const rawAccountNumber = ((formData.get("accountNumber") as string) || "").replace(/\D/g, "");
 
     if (!bankCode) {
-      throw Errors.validation("Please select your bank.");
+      throw Errors.validation("Please select your bank or mobile money provider.");
     }
-    if (rawAccountNumber.length < 10) {
-      throw Errors.validation("Please enter a valid 10-digit bank account number.");
+    if (rawAccountNumber.length < 9 || rawAccountNumber.length > 16) {
+      throw Errors.validation("Please enter a valid bank account or Mobile Money number (9–16 digits).");
     }
 
     const db = await tenantDb(tenant._id);
     const settings = await db.storeSettings.findOne({});
     const businessName = settings?.storeName || tenant.name;
 
-    // 1. Resolve bank account name with Paystack to confirm account ownership
-    const resolved = await resolvePaystackBankAccount(
-      env.PAYSTACK_SECRET_KEY,
-      rawAccountNumber,
-      bankCode,
-    );
+    // 1. Resolve bank account / MoMo holder name with Paystack (graceful fallback if bank doesn't support live lookup)
+    let resolvedAccountName = businessName;
+    try {
+      const resolved = await resolvePaystackBankAccount(
+        env.PAYSTACK_SECRET_KEY,
+        rawAccountNumber,
+        bankCode,
+      );
+      resolvedAccountName = resolved.accountName;
+    } catch (resolveErr) {
+      // For Nigeria NUBAN accounts, fail fast on invalid account; for other countries (e.g. Ghana/Kenya test mode), allow Paystack /subaccount to validate directly
+      if (country === "nigeria") {
+        throw resolveErr;
+      }
+    }
 
-    // 2. Look up readable bank name
-    const banks = await listPaystackBanks(env.PAYSTACK_SECRET_KEY);
+    // 2. Look up readable bank name for selected country
+    const banks = await listPaystackBanks(env.PAYSTACK_SECRET_KEY, country);
     const matchedBank = banks.find((b) => b.code === bankCode);
 
     // 3. Create or update dedicated Paystack Subaccount (`ACCT_xxx`)
@@ -96,7 +107,7 @@ export async function connectPaystackSubaccountAction(
             bankCode,
             bankName: matchedBank?.name || subRes.bankName || bankCode,
             accountNumberMasked: masked,
-            accountName: resolved.accountName || subRes.accountName,
+            accountName: subRes.accountName || resolvedAccountName,
             percentageCharge,
           },
           updatedBy: staff.user._id,
@@ -127,7 +138,7 @@ export async function connectPaystackSubaccountAction(
     revalidatePath(`/admin/${tenantSlug}/payments`);
     return {
       success: true,
-      message: `Bank payout connected! Verified ${resolved.accountName} (${subRes.subaccountCode}).`,
+      message: `Bank payout connected! Verified ${subRes.accountName || resolvedAccountName} (${subRes.subaccountCode}).`,
     };
   } catch (err) {
     const pub = toPublicError(err);
