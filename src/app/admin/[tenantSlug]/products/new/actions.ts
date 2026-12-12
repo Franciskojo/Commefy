@@ -5,7 +5,8 @@ import { platformCollection } from "@/lib/db/collections";
 import { requireTenantStaff } from "@/lib/auth/context";
 import { createProduct } from "@/features/products/service";
 import { parseMajorToMinor } from "@/lib/money";
-import { toPublicError } from "@/lib/errors";
+import { safeImageUrl } from "@/lib/security/sanitize";
+import { Errors, toPublicError } from "@/lib/errors";
 import { setFlashAlert } from "@/lib/flash";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -64,8 +65,12 @@ export async function createProductAction(formData: FormData) {
     }
 
     // Fallback if legacy imageUrl was provided
-    if (images.length === 0 && imageUrl) {
-      images.push({ url: imageUrl, alt: name });
+    if (images.length === 0 && imageUrl && imageUrl.trim()) {
+      const cleanLegacyUrl = safeImageUrl(imageUrl);
+      if (!cleanLegacyUrl) {
+        throw Errors.validation("Product image URL must be a valid https:// URL or relative / path");
+      }
+      images.push({ url: cleanLegacyUrl, alt: name });
     }
 
     await createProduct({

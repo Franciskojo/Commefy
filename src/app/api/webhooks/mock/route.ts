@@ -3,6 +3,7 @@ import { getPaymentProvider } from "@/lib/payments/factory";
 import { confirmOrderPayment } from "@/features/checkout/service";
 import { platformCollection, rawTenantCollection } from "@/lib/db/collections";
 import { getEnv } from "@/lib/env";
+import { toPublicError } from "@/lib/errors";
 import { sha256Hex } from "@/lib/security/crypto";
 
 export async function POST(req: NextRequest) {
@@ -56,7 +57,8 @@ export async function POST(req: NextRequest) {
     );
 
     return NextResponse.json({ received: true });
-  } catch (err: any) {
-    return NextResponse.json({ error: err?.message || "Internal error" }, { status: 500 });
+  } catch (err: unknown) {
+    const pub = toPublicError(err);
+    return NextResponse.json({ error: pub.body }, { status: pub.status });
   }
 }

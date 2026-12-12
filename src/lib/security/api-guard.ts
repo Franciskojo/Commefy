@@ -1,6 +1,8 @@
 import "server-only";
 import type { NextRequest } from "next/server";
+import { headers } from "next/headers";
 import { assertRateLimit } from "@/lib/security/ratelimit";
+import { hashIp } from "@/lib/security/crypto";
 
 /**
  * Best-effort client IP for rate limiting. Behind a trusted proxy (e.g. Vercel) the first
@@ -10,6 +12,21 @@ export function getClientIp(req: NextRequest): string {
   const forwarded = req.headers.get("x-forwarded-for");
   if (forwarded) return forwarded.split(",")[0].trim() || "unknown";
   return req.headers.get("x-real-ip")?.trim() || "unknown";
+}
+
+/**
+ * Best-effort pseudonymous client IP hash for Server Actions.
+ */
+export async function getServerActionClientIp(): Promise<string> {
+  try {
+    const h = await headers();
+    const forwarded = h.get("x-forwarded-for");
+    const raw = (forwarded ? forwarded.split(",")[0].trim() : h.get("x-real-ip")?.trim()) || "";
+    if (!raw) return "unknown";
+    return hashIp(raw) || "unknown";
+  } catch {
+    return "unknown";
+  }
 }
 
 /**

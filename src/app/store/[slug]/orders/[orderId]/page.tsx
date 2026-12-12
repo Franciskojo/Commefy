@@ -14,6 +14,7 @@ import { headers } from "next/headers";
 import { ClearCartOnPaid } from "@/components/storefront/ClearCartOnPaid";
 import { reinitializeOrderPayment } from "@/features/checkout/service";
 import { buildOrderReceiptWhatsAppUrl } from "@/lib/whatsapp";
+import { getTrustedStoreOrigin } from "@/lib/security/url";
 
 async function retryPaymentAction(formData: FormData) {
   "use server";
@@ -40,11 +41,10 @@ async function retryPaymentAction(formData: FormData) {
   }
 
   const headerList = await headers();
-  const host = headerList.get("host") || "localhost:3000";
-  const proto = host.includes("localhost") ? "http" : "https";
+  const origin = await getTrustedStoreOrigin(headerList.get("host"));
   const tokenQuery = token ? `?token=${encodeURIComponent(token)}` : "";
-  const returnUrl = `${proto}://${host}/store/${slug}/orders/confirm${tokenQuery}`;
-  const cancelUrl = `${proto}://${host}/store/${slug}/orders/${orderId}${tokenQuery}`;
+  const returnUrl = `${origin}/store/${slug}/orders/confirm${tokenQuery}`;
+  const cancelUrl = `${origin}/store/${slug}/orders/${orderId}${tokenQuery}`;
 
   const { checkoutUrl } = await reinitializeOrderPayment({
     tenantId: tenant._id,

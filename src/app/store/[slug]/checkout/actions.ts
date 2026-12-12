@@ -7,6 +7,9 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { computeQuote } from "@/features/checkout/pricing";
 import { toPublicError } from "@/lib/errors";
+import { getTrustedStoreOrigin } from "@/lib/security/url";
+import { assertRateLimit } from "@/lib/security/ratelimit";
+import { getServerActionClientIp } from "@/lib/security/api-guard";
 
 export async function getQuoteAction(params: {
   storeSlug: string;
@@ -76,10 +79,17 @@ export async function submitCheckoutAction(params: {
   items: { productId: string; variantId: string; quantity: number }[];
 }): Promise<{ success: boolean; redirectUrl?: string; error?: string }> {
   try {
+    const clientIp = await getServerActionClientIp();
+    await assertRateLimit({
+      key: `sa:checkout:${params.storeSlug}:${clientIp}`,
+      max: 10,
+      windowSeconds: 600,
+      message: "Too many checkout attempts. Please wait a few minutes and try again.",
+    });
+
     const tenant = await resolveStorefrontTenant(params.storeSlug);
     const headerList = await headers();
-    const host = headerList.get("host") || "localhost:3000";
-    const proto = host.includes("localhost") ? "http" : "https";
+    const origin = await getTrustedStoreOrigin(headerList.get("host"));
 
     const parsedItems = params.items.map((i) => ({
       productId: parseObjectId(i.productId),
@@ -87,7 +97,7 @@ export async function submitCheckoutAction(params: {
       quantity: i.quantity,
     }));
 
-    const returnUrl = `${proto}://${host}/store/${params.storeSlug}/orders/confirm`;
+    const returnUrl = `${origin}/store/${params.storeSlug}/orders/confirm`;
 
     const { order, checkoutUrl, accessToken } = await createCheckoutOrder({
       tenantId: tenant._id,
@@ -106,7 +116,7 @@ export async function submitCheckoutAction(params: {
         phone: params.phone,
       },
       returnUrl,
-      cancelUrl: `${proto}://${host}/store/${params.storeSlug}/checkout`,
+      cancelUrl: `${origin}/store/${params.storeSlug}/checkout`,
     });
 
     const targetUrl = checkoutUrl

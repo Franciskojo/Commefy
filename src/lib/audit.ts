@@ -24,8 +24,29 @@ export interface RecordAuditParams {
   ip?: string;
 }
 
+async function resolveRequestContext(): Promise<{ requestId?: string; ip?: string }> {
+  try {
+    const { headers } = await import("next/headers");
+    const h = await headers();
+    const requestId = h.get("x-request-id")?.trim() || undefined;
+    const forwarded = h.get("x-forwarded-for");
+    const ip =
+      (forwarded ? forwarded.split(",")[0]?.trim() : h.get("x-real-ip")?.trim()) || undefined;
+    return { requestId, ip };
+  } catch {
+    return {};
+  }
+}
+
 export async function recordAudit(params: RecordAuditParams): Promise<void> {
   try {
+    const reqCtx =
+      params.requestId === undefined || params.ip === undefined
+        ? await resolveRequestContext()
+        : {};
+    const resolvedRequestId = params.requestId ?? reqCtx.requestId;
+    const resolvedIp = params.ip ?? reqCtx.ip;
+
     const col = await platformCollection("auditLogs");
     const entry: Omit<AuditLogDoc, "_id"> = {
       tenantId: params.tenantId,
@@ -39,8 +60,8 @@ export async function recordAudit(params: RecordAuditParams): Promise<void> {
       },
       target: params.target,
       metadata: params.metadata ? (redact(params.metadata) as Record<string, unknown>) : undefined,
-      requestId: params.requestId,
-      ipHash: hashIp(params.ip),
+      requestId: resolvedRequestId,
+      ipHash: hashIp(resolvedIp),
       createdAt: new Date(),
     };
 

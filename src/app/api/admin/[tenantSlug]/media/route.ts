@@ -4,6 +4,7 @@ import { getCurrentUser, requireTenantStaff } from "@/lib/auth/context";
 import { uploadImage } from "@/lib/storage/service";
 import { Errors, toPublicError } from "@/lib/errors";
 import { guardRequest } from "@/lib/security/api-guard";
+import { recordAudit } from "@/lib/audit";
 
 const MAX_FILES = 5;
 
@@ -64,6 +65,23 @@ export async function POST(
         mime: media.mime,
       });
     }
+
+    await recordAudit({
+      tenantId: tenant._id,
+      category: "admin",
+      action: "media.uploaded",
+      outcome: "success",
+      actor: {
+        type: "user",
+        id: actorUserId.toHexString(),
+        email: currentUser.email,
+      },
+      metadata: {
+        count: results.length,
+        mediaIds: results.map((r) => r.mediaId),
+        mimes: results.map((r) => r.mime),
+      },
+    });
 
     return NextResponse.json({ success: true, files: results }, { status: 201 });
   } catch (err) {

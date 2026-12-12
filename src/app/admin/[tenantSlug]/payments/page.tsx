@@ -1,8 +1,12 @@
 import React from "react";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { platformCollection, rawTenantCollection } from "@/lib/db/collections";
 import { tenantDb } from "@/lib/db/scoped";
+import { requireTenantStaff } from "@/lib/auth/context";
+import { AdminForbiddenCard } from "@/components/admin/AdminForbiddenCard";
 import { listPaystackBanks, currencyToPaystackCountry } from "@/lib/payments/paystack";
+import { getTrustedStoreOrigin } from "@/lib/security/url";
 import { getEnv } from "@/lib/env";
 import { ShieldCheck } from "lucide-react";
 import { PaymentGatewayForm } from "./PaymentGatewayForm";
@@ -18,14 +22,22 @@ export default async function TenantAdminPaymentsPage({
   const tenant = await tenantsCol.findOne({ slug: tenantSlug });
   if (!tenant) return null;
 
+  try {
+    await requireTenantStaff(tenant._id, "payment_keys:manage");
+  } catch (err: any) {
+    if (err?.code === "UNAUTHENTICATED") {
+      redirect(`/auth/login?redirect=/admin/${tenantSlug}/payments`);
+    }
+    return <AdminForbiddenCard tenantSlug={tenantSlug} sectionName="Payouts & Payment Gateway" />;
+  }
+
   const env = getEnv();
   const rawConfigs = await rawTenantCollection("paymentConfigs");
   const config = await rawConfigs.findOne({ tenantId: tenant._id });
 
   const headerList = await headers();
-  const host = headerList.get("host") || env.PLATFORM_ROOT_DOMAIN || "localhost:3000";
-  const proto = host.includes("localhost") ? "http" : "https";
-  const webhookUrl = `${proto}://${host}/api/webhooks/paystack`;
+  const origin = await getTrustedStoreOrigin(headerList.get("host"));
+  const webhookUrl = `${origin}/api/webhooks/paystack`;
 
   const db = await tenantDb(tenant._id);
   const settings = await db.storeSettings.findOne({});

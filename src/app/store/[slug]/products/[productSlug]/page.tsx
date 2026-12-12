@@ -4,6 +4,7 @@ import { resolveStorefrontTenant } from "@/lib/tenant/resolve";
 import { getProductBySlug } from "@/features/products/service";
 import { tenantDb } from "@/lib/db/scoped";
 import { ProductDetailClient } from "@/components/storefront/ProductDetailClient";
+import { serializeJsonLd } from "@/lib/security/sanitize";
 import type { Metadata } from "next";
 
 export async function generateMetadata({
@@ -100,7 +101,7 @@ export default async function ProductDetailPage({
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
       <ProductDetailClient
         storeSlug={slug}

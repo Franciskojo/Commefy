@@ -5,6 +5,9 @@ import { reconcileCartOnLogin } from "@/features/cart/service";
 import { platformCollection } from "@/lib/db/collections";
 import { toPublicError } from "@/lib/errors";
 import { setFlashAlert } from "@/lib/flash";
+import { safeStoreRedirectPath } from "@/lib/security/sanitize";
+import { assertRateLimit } from "@/lib/security/ratelimit";
+import { getServerActionClientIp } from "@/lib/security/api-guard";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 
@@ -25,6 +28,14 @@ export async function customerLoginAction(_prevState: unknown, formData: FormDat
   }
 
   try {
+    const clientIp = await getServerActionClientIp();
+    await assertRateLimit({
+      key: `sa:cust-login:${slug}:${clientIp}`,
+      max: 15,
+      windowSeconds: 60,
+      message: "Too many sign-in attempts. Please wait a minute and try again.",
+    });
+
     const { customer } = await loginCustomer({
       tenantId: tenant._id,
       email,
@@ -51,5 +62,5 @@ export async function customerLoginAction(_prevState: unknown, formData: FormDat
     return { error: pub.body.message };
   }
 
-  redirect(returnTo && returnTo.startsWith(`/store/${slug}`) ? returnTo : `/store/${slug}/account`);
+  redirect(safeStoreRedirectPath(returnTo, slug, `/store/${slug}/account`));
 }

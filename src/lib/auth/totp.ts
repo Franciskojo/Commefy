@@ -1,6 +1,6 @@
 import "server-only";
 import { createHmac, randomBytes } from "node:crypto";
-import { sha256Hex } from "@/lib/security/crypto";
+import { sha256Hex, safeEqual } from "@/lib/security/crypto";
 
 const BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
@@ -77,13 +77,14 @@ export function verifyTotpCode(secret: string, code: string, window = 1): boolea
   const targetCode = code.trim();
   const currentStep = Math.floor(Date.now() / 30000);
 
+  let matched = false;
   for (let offset = -window; offset <= window; offset++) {
     const expected = generateTotpCode(secret, currentStep + offset);
-    if (expected === targetCode) {
-      return true;
+    if (safeEqual(expected, targetCode)) {
+      matched = true;
     }
   }
-  return false;
+  return matched;
 }
 
 /**
@@ -110,10 +111,15 @@ export function verifyAndConsumeRecoveryCode(
 ): { valid: boolean; remainingHashes: string[] } {
   const norm = inputCode.trim().toLowerCase();
   const inputHash = sha256Hex(norm);
-  const idx = hashes.indexOf(inputHash);
-  if (idx === -1) {
+  let matchedIdx = -1;
+  for (let i = 0; i < hashes.length; i++) {
+    if (safeEqual(hashes[i], inputHash)) {
+      matchedIdx = i;
+    }
+  }
+  if (matchedIdx === -1) {
     return { valid: false, remainingHashes: hashes };
   }
-  const remaining = hashes.filter((_, i) => i !== idx);
+  const remaining = hashes.filter((_, i) => i !== matchedIdx);
   return { valid: true, remainingHashes: remaining };
 }

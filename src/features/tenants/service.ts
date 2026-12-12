@@ -1,9 +1,11 @@
 import "server-only";
 import { ObjectId } from "mongodb";
+import { resolveTxt } from "node:dns/promises";
 import { platformCollection, rawTenantCollection } from "@/lib/db/collections";
 import { withTransaction } from "@/lib/db/transaction";
 import { hashPassword, validatePasswordStrength } from "@/lib/auth/password";
-import { RESERVED_SLUGS, slugify, safeHexColor } from "@/lib/security/sanitize";
+import { RESERVED_SLUGS, slugify, safeHexColor, safeImageUrl } from "@/lib/security/sanitize";
+import { getEnv } from "@/lib/env";
 import { Errors } from "@/lib/errors";
 import { recordAudit } from "@/lib/audit";
 import { createSession } from "@/lib/auth/session";
@@ -263,8 +265,30 @@ export async function updateStoreBranding(params: {
   if (params.currency) updates["currency"] = params.currency;
   if (params.primaryColor) updates["branding.primaryColor"] = safeHexColor(params.primaryColor, "#4f46e5");
   if (params.accentColor) updates["branding.accentColor"] = safeHexColor(params.accentColor, "#06b6d4");
-  if (params.logoUrl !== undefined) updates["branding.logoUrl"] = params.logoUrl;
-  if (params.heroImageUrl !== undefined) updates["branding.heroImageUrl"] = params.heroImageUrl;
+  if (params.logoUrl !== undefined) {
+    const trimmedLogo = params.logoUrl.trim();
+    if (trimmedLogo) {
+      const cleanLogo = safeImageUrl(trimmedLogo);
+      if (!cleanLogo) {
+        throw Errors.validation("Logo URL must be a valid https:// URL or relative / path");
+      }
+      updates["branding.logoUrl"] = cleanLogo;
+    } else {
+      updates["branding.logoUrl"] = "";
+    }
+  }
+  if (params.heroImageUrl !== undefined) {
+    const trimmedHero = params.heroImageUrl.trim();
+    if (trimmedHero) {
+      const cleanHero = safeImageUrl(trimmedHero);
+      if (!cleanHero) {
+        throw Errors.validation("Hero image URL must be a valid https:// URL or relative / path");
+      }
+      updates["branding.heroImageUrl"] = cleanHero;
+    } else {
+      updates["branding.heroImageUrl"] = "";
+    }
+  }
 
   if (params.contact) {
     if (params.contact.email !== undefined) updates["contact.email"] = params.contact.email.trim();
@@ -320,28 +344,93 @@ export async function addCustomDomain(params: {
     updatedAt: new Date(),
   });
 
+  await recordAudit({
+    tenantId: params.tenantId,
+    category: "admin",
+    action: "domain.added",
+    outcome: "success",
+    actor: { type: "user", id: params.actorUserId.toHexString() },
+    target: { type: "custom_domain", id: domainId.toHexString() },
+    metadata: { hostname: normHostname },
+  });
+
   return { domainId, verificationToken };
 }
 
 export async function verifyCustomDomain(params: {
   tenantId: ObjectId;
   domainId: ObjectId;
-}): Promise<{ verified: boolean }> {
+  actorUserId?: ObjectId;
+}): Promise<{ verified: boolean; error?: string }> {
   const customDomainsCol = await platformCollection("customDomains");
   const domain = await customDomainsCol.findOne({ _id: params.domainId, tenantId: params.tenantId });
   if (!domain) throw Errors.notFound("Custom domain not found");
 
-  // In production, would query DNS TXT records. For development/testing, activate on request.
+  const env = getEnv();
+  const now = new Date();
+  const actor = params.actorUserId
+    ? { type: "user" as const, id: params.actorUserId.toHexString() }
+    : { type: "system" as const };
+
+  if (!env.isTest) {
+    const txtHost = `_sf-verification.${domain.hostname}`;
+    let matched = false;
+    let lookupError: string | undefined;
+
+    try {
+      const records = await Promise.race([
+        resolveTxt(txtHost),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("DNS lookup timed out")), 5000),
+        ),
+      ]);
+      const flattened = records.map((chunks) => chunks.join("").trim());
+      matched = flattened.includes(domain.verificationToken);
+    } catch (err) {
+      lookupError = err instanceof Error ? err.message : "DNS TXT lookup failed";
+    }
+
+    if (!matched) {
+      const msg = `TXT record ${txtHost} with value "${domain.verificationToken}" was not found${lookupError ? ` (${lookupError})` : ""}.`;
+      await customDomainsCol.updateOne(
+        { _id: params.domainId },
+        { $set: { lastCheckedAt: now, lastError: msg, updatedAt: now } },
+      );
+      await recordAudit({
+        tenantId: params.tenantId,
+        category: "admin",
+        action: "domain.verify_failed",
+        outcome: "failure",
+        actor,
+        target: { type: "custom_domain", id: params.domainId.toHexString() },
+        metadata: { hostname: domain.hostname, reason: lookupError || "TXT mismatch" },
+      });
+      return { verified: false, error: msg };
+    }
+  }
+
   await customDomainsCol.updateOne(
     { _id: params.domainId },
     {
       $set: {
         status: "verified",
-        verifiedAt: new Date(),
-        updatedAt: new Date(),
+        verifiedAt: now,
+        lastCheckedAt: now,
+        updatedAt: now,
       },
+      $unset: { lastError: "" },
     },
   );
+
+  await recordAudit({
+    tenantId: params.tenantId,
+    category: "admin",
+    action: "domain.verified",
+    outcome: "success",
+    actor,
+    target: { type: "custom_domain", id: params.domainId.toHexString() },
+    metadata: { hostname: domain.hostname },
+  });
 
   return { verified: true };
 }

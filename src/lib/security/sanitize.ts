@@ -52,6 +52,62 @@ export function safeRedirectPath(target: unknown, fallback = "/"): string {
   }
 }
 
+/**
+ * Validates an image URL. Allows relative paths starting with `/` (rejecting `//` and `\`)
+ * or `https:` URLs (`http:` only for localhost/127.0.0.1). Rejects `javascript:`, `data:`, etc.
+ */
+export function safeImageUrl(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 2048) return undefined;
+  if (/[\r\n\t\\]/.test(trimmed)) return undefined;
+
+  if (trimmed.startsWith("/")) {
+    if (trimmed.startsWith("//")) return undefined;
+    try {
+      const u = new URL(trimmed, "http://local.invalid");
+      if (u.origin !== "http://local.invalid") return undefined;
+      return u.pathname + u.search + u.hash;
+    } catch {
+      return undefined;
+    }
+  }
+
+  try {
+    const u = new URL(trimmed);
+    if (u.protocol === "https:") return u.toString();
+    if (u.protocol === "http:" && (u.hostname === "localhost" || u.hostname === "127.0.0.1")) {
+      return u.toString();
+    }
+    return undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Safely serializes JSON-LD data for embedding in a `<script type="application/ld+json">` tag,
+ * escaping characters that could break out of the script context.
+ */
+export function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026");
+}
+
+/**
+ * Validates a post-login redirect target scoped to a specific storefront path.
+ */
+export function safeStoreRedirectPath(target: unknown, storeSlug: string, fallback: string): string {
+  const clean = safeRedirectPath(target, fallback);
+  const storeRoot = `/store/${storeSlug}`;
+  if (clean === storeRoot || clean.startsWith(`${storeRoot}/`) || clean.startsWith(`${storeRoot}?`)) {
+    return clean;
+  }
+  return fallback;
+}
+
 /** Reserved subdomains / slugs that tenants may not claim. */
 export const RESERVED_SLUGS = new Set([
   "www", "app", "api", "admin", "platform", "dashboard", "store", "stores", "mail", "email", "smtp",

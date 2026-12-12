@@ -6,7 +6,11 @@ import {
   getTenantSubscription,
   DEFAULT_PLANS,
   activatePaidSubscription,
+  ensureDefaultPlans,
+  verifySubscriptionPaymentMatch,
 } from "@/features/subscriptions/service";
+import { requireTenantStaff } from "@/lib/auth/context";
+import { AdminForbiddenCard } from "@/components/admin/AdminForbiddenCard";
 import { getPaymentProvider } from "@/lib/payments/factory";
 import { getEnv } from "@/lib/env";
 import { formatMoney } from "@/lib/money";
@@ -35,11 +39,32 @@ export default async function TenantAdminBillingPage({
   const tenant = await tenantsCol.findOne({ slug: tenantSlug });
   if (!tenant) return null;
 
+  try {
+    await requireTenantStaff(tenant._id, "billing:manage");
+  } catch (err: any) {
+    if (err?.code === "UNAUTHENTICATED") {
+      redirect(`/auth/login?redirect=/admin/${tenantSlug}/billing`);
+    }
+    return <AdminForbiddenCard tenantSlug={tenantSlug} sectionName="Subscription & Billing" />;
+  }
+
   const env = getEnv();
   const callbackRef = query.reference || query.trxref;
 
   // Verify Paystack subscription payment on redirect callback
   if (callbackRef && query.planId && env.PAYSTACK_SECRET_KEY) {
+    await ensureDefaultPlans();
+    const plansCol = await platformCollection("subscriptionPlans");
+    const targetPlan =
+      (await plansCol.findOne({ _id: query.planId })) ||
+      DEFAULT_PLANS.find((p) => p._id === query.planId);
+
+    if (!targetPlan || targetPlan.priceMonthly <= 0) {
+      redirect(
+        `/admin/${tenantSlug}/billing?error=${encodeURIComponent("Invalid subscription plan.")}`,
+      );
+    }
+
     const paystack = getPaymentProvider("paystack");
     const verifyRes = await paystack.verify(
       {
@@ -49,10 +74,18 @@ export default async function TenantAdminBillingPage({
       callbackRef,
     );
 
-    if (verifyRes.verified && verifyRes.status === "succeeded") {
+    const check = verifySubscriptionPaymentMatch({
+      expectedTenantId: tenant._id.toHexString(),
+      expectedPlanId: targetPlan._id,
+      planPriceMonthly: targetPlan.priceMonthly,
+      planCurrency: targetPlan.currency,
+      verifyResult: verifyRes,
+    });
+
+    if (check.ok) {
       const activated = await activatePaidSubscription({
         tenantId: tenant._id,
-        planId: query.planId,
+        planId: targetPlan._id,
         provider: "paystack",
         reference: callbackRef,
         amountPaid: verifyRes.amount,
@@ -64,7 +97,7 @@ export default async function TenantAdminBillingPage({
       );
     } else {
       redirect(
-        `/admin/${tenantSlug}/billing?error=${encodeURIComponent("Paystack payment could not be verified.")}`,
+        `/admin/${tenantSlug}/billing?error=${encodeURIComponent(check.reason || "Paystack payment could not be verified.")}`,
       );
     }
   }

@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { resolveStorefrontTenant } from "@/lib/tenant/resolve";
 import { tenantDb } from "@/lib/db/scoped";
 import { requestCustomerPasswordReset } from "@/features/auth/password-reset";
-import { getEnv } from "@/lib/env";
+import { getTrustedStoreOrigin } from "@/lib/security/url";
 import { toPublicError } from "@/lib/errors";
 
 export interface CustomerForgotState {
@@ -31,11 +31,7 @@ export async function customerForgotPasswordAction(
     const storeName = settings?.storeName || tenant.name;
 
     const h = await headers();
-    const host = h.get("host") || getEnv().PLATFORM_ROOT_DOMAIN || "localhost:3000";
-    const proto =
-      h.get("x-forwarded-proto")?.split(",")[0]?.trim() ||
-      (host.includes("localhost") ? "http" : "https");
-    const baseUrl = `${proto}://${host}`;
+    const baseUrl = await getTrustedStoreOrigin(h.get("host"));
     const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || undefined;
 
     await requestCustomerPasswordReset({

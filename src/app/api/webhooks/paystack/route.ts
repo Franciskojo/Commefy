@@ -3,10 +3,16 @@ import { ObjectId } from "mongodb";
 import { platformCollection, rawTenantCollection } from "@/lib/db/collections";
 import { getPaymentProvider } from "@/lib/payments/factory";
 import { confirmOrderPayment } from "@/features/checkout/service";
-import { activatePaidSubscription } from "@/features/subscriptions/service";
+import {
+  activatePaidSubscription,
+  DEFAULT_PLANS,
+  ensureDefaultPlans,
+  verifySubscriptionPaymentMatch,
+} from "@/features/subscriptions/service";
 import { sha256Hex, decryptSecret } from "@/lib/security/crypto";
 import { getEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { recordAudit } from "@/lib/audit";
 
 export async function POST(req: NextRequest) {
   try {
@@ -40,6 +46,23 @@ export async function POST(req: NextRequest) {
       }
       if (!provider.verifyWebhookSignature(rawBody, signature, env.PAYSTACK_SECRET_KEY)) {
         logger.warn("Invalid Paystack billing webhook signature", { reference: event.reference });
+        const candidateTenantId =
+          typeof metadata.tenantId === "string" && ObjectId.isValid(metadata.tenantId)
+            ? new ObjectId(metadata.tenantId)
+            : undefined;
+        await recordAudit({
+          tenantId: candidateTenantId,
+          category: "security",
+          action: "webhook.signature_rejected",
+          outcome: "denied",
+          actor: { type: "anonymous" },
+          metadata: {
+            provider: "paystack",
+            scope: "billing",
+            reference: event.reference,
+            eventType: event.type,
+          },
+        });
         return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
       }
 
@@ -64,14 +87,45 @@ export async function POST(req: NextRequest) {
       );
 
       if (event.type === "charge.success" && tenantObjectId && planId) {
-        await activatePaidSubscription({
-          tenantId: tenantObjectId,
-          planId,
-          provider: "paystack",
-          reference: event.reference,
-          amountPaid: event.amount || 0,
-          currency: event.currency || "USD",
-        });
+        await ensureDefaultPlans();
+        const plansCol = await platformCollection("subscriptionPlans");
+        const targetPlan =
+          (await plansCol.findOne({ _id: planId })) ||
+          DEFAULT_PLANS.find((p) => p._id === planId);
+
+        if (!targetPlan || targetPlan.priceMonthly <= 0) {
+          logger.warn("Paystack billing webhook references unknown plan", { planId, reference: event.reference });
+        } else {
+          const verifyRes = await provider.verify(
+            {
+              secretKey: env.PAYSTACK_SECRET_KEY,
+              mode: env.PAYSTACK_SECRET_KEY.startsWith("sk_live_") ? "live" : "test",
+            },
+            event.reference,
+          );
+          const check = verifySubscriptionPaymentMatch({
+            expectedTenantId: tenantObjectId.toHexString(),
+            expectedPlanId: targetPlan._id,
+            planPriceMonthly: targetPlan.priceMonthly,
+            planCurrency: targetPlan.currency,
+            verifyResult: verifyRes,
+          });
+          if (check.ok) {
+            await activatePaidSubscription({
+              tenantId: tenantObjectId,
+              planId: targetPlan._id,
+              provider: "paystack",
+              reference: event.reference,
+              amountPaid: verifyRes.amount,
+              currency: verifyRes.currency,
+            });
+          } else {
+            logger.warn("Paystack billing webhook payment mismatch rejected", {
+              reference: event.reference,
+              reason: check.reason,
+            });
+          }
+        }
       }
 
       await webhooksCol.updateOne(
@@ -120,6 +174,19 @@ export async function POST(req: NextRequest) {
     );
     if (!isValid) {
       logger.warn("Invalid Paystack webhook signature rejected", { reference: event.reference });
+      await recordAudit({
+        tenantId: payment.tenantId,
+        category: "security",
+        action: "webhook.signature_rejected",
+        outcome: "denied",
+        actor: { type: "anonymous" },
+        metadata: {
+          provider: "paystack",
+          scope: "store",
+          reference: event.reference,
+          eventType: event.type,
+        },
+      });
       return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
     }
 

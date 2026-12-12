@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { registerTenant } from "@/features/tenants/service";
 import { toPublicError } from "@/lib/errors";
 import { guardRequest } from "@/lib/security/api-guard";
+import { getEnv } from "@/lib/env";
 import type { CurrencyCode } from "@/lib/money";
 
 export async function POST(req: NextRequest) {
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         success: true,
-        sessionToken,
+        ...(getEnv().isTest ? { sessionToken } : {}),
         tenant: {
           id: tenant._id.toHexString(),
           slug: tenant.slug,

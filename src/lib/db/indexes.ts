@@ -48,7 +48,9 @@ export const INDEXES: Record<string, IndexDescription[]> = {
   ],
   auditLogs: [
     { key: { tenantId: 1, createdAt: -1 }, name: "tenant_created" },
+    { key: { tenantId: 1, category: 1, createdAt: -1 }, name: "tenant_category_created" },
     { key: { category: 1, createdAt: -1 }, name: "category_created" },
+    { key: { outcome: 1, createdAt: -1 }, name: "outcome_created" },
     { key: { createdAt: 1 }, expireAfterSeconds: 60 * 60 * 24 * 400, name: "ttl_400d" },
   ],
   webhookEvents: [

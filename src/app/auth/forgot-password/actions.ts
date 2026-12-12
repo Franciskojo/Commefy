@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { requestUserPasswordReset } from "@/features/auth/password-reset";
-import { getEnv } from "@/lib/env";
+import { getTrustedAppOrigin } from "@/lib/security/url";
 import { toPublicError } from "@/lib/errors";
 
 export interface ForgotPasswordState {
@@ -22,9 +22,7 @@ export async function forgotPasswordAction(
 
   try {
     const h = await headers();
-    const host = h.get("host") || getEnv().PLATFORM_ROOT_DOMAIN || "localhost:3000";
-    const proto = h.get("x-forwarded-proto")?.split(",")[0]?.trim() || (host.includes("localhost") ? "http" : "https");
-    const baseUrl = `${proto}://${host}`;
+    const baseUrl = getTrustedAppOrigin();
     const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || undefined;
 
     await requestUserPasswordReset({

@@ -3,6 +3,7 @@ import { loginUser } from "@/features/staff/service";
 import { platformCollection, rawTenantCollection } from "@/lib/db/collections";
 import { toPublicError } from "@/lib/errors";
 import { guardRequest } from "@/lib/security/api-guard";
+import { getEnv } from "@/lib/env";
 
 export async function POST(req: NextRequest) {
   try {
@@ -44,7 +45,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       mfaRequired,
-      sessionToken: token,
+      ...(getEnv().isTest ? { sessionToken: token } : {}),
       user: {
         id: user._id.toHexString(),
         email: user.email,

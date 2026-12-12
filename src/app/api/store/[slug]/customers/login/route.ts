@@ -3,6 +3,7 @@ import { resolveStorefrontTenant } from "@/lib/tenant/resolve";
 import { loginCustomer } from "@/features/customers/service";
 import { toPublicError } from "@/lib/errors";
 import { guardRequest } from "@/lib/security/api-guard";
+import { getEnv } from "@/lib/env";
 
 export async function POST(
   req: NextRequest,
@@ -42,7 +43,7 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
-      sessionToken: token,
+      ...(getEnv().isTest ? { sessionToken: token } : {}),
       tenant: {
         id: tenant._id.toHexString(),
         slug: tenant.slug,

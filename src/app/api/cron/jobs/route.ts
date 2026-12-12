@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
   const authHeader = req.headers.get("authorization") || "";
   const token = authHeader.replace(/^Bearer\s+/i, "");
 
-  if (env.CRON_SECRET && !safeEqual(token, env.CRON_SECRET)) {
+  if (!env.CRON_SECRET || !safeEqual(token, env.CRON_SECRET)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

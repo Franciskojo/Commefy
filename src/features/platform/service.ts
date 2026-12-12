@@ -3,7 +3,9 @@ import { type ObjectId } from "mongodb";
 import { platformCollection, rawTenantCollection } from "@/lib/db/collections";
 import { recordAudit } from "@/lib/audit";
 import { Errors } from "@/lib/errors";
-import type { TenantDoc, TenantStatus, AuditLogDoc, FeatureFlagDoc } from "@/lib/db/types";
+import { escapeRegex } from "@/lib/security/sanitize";
+import { buildAuditFilter } from "@/features/audit/format";
+import type { TenantDoc, TenantStatus, AuditLogDoc } from "@/lib/db/types";
 
 export interface PlatformMetrics {
   totalTenants: number;
@@ -46,10 +48,11 @@ export async function listAllTenants(params: {
   const filter: Record<string, unknown> = {};
 
   if (params.status) filter["status"] = params.status;
-  if (params.search) {
+  if (params.search && params.search.trim()) {
+    const safeSearch = escapeRegex(params.search.trim().slice(0, 100));
     filter["$or"] = [
-      { name: { $regex: params.search, $options: "i" } },
-      { slug: { $regex: params.search, $options: "i" } },
+      { name: { $regex: safeSearch, $options: "i" } },
+      { slug: { $regex: safeSearch, $options: "i" } },
     ];
   }
 
@@ -102,13 +105,20 @@ export async function updateTenantStatus(params: {
 }
 
 export async function getPlatformAuditLogs(params: {
+  tenantId?: ObjectId;
   category?: string;
+  outcome?: string;
+  search?: string;
   page?: number;
   limit?: number;
 }): Promise<{ logs: AuditLogDoc[]; total: number }> {
   const col = await platformCollection("auditLogs");
-  const filter: Record<string, unknown> = {};
-  if (params.category) filter["category"] = params.category;
+  const filter = buildAuditFilter({
+    tenantId: params.tenantId,
+    category: params.category,
+    outcome: params.outcome,
+    search: params.search,
+  });
 
   const page = Math.max(1, params.page || 1);
   const limit = Math.min(100, Math.max(1, params.limit || 50));

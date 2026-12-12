@@ -10,7 +10,9 @@ import { parseObjectId } from "@/lib/ids";
 import { toPublicError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { Globe, CheckCircle2, Plus } from "lucide-react";
+import { redirect } from "next/navigation";
 import { SweetForm } from "@/components/ui/sweet-form";
+import { AdminForbiddenCard } from "@/components/admin/AdminForbiddenCard";
 
 async function addDomainAction(formData: FormData) {
   "use server";
@@ -49,15 +51,16 @@ async function verifyDomainAction(formData: FormData) {
     const tenant = await tenantsCol.findOne({ slug: tenantSlug });
     if (!tenant) return { error: "Tenant not found" };
 
-    await requireTenantStaff(tenant._id, "domain:manage");
+    const staff = await requireTenantStaff(tenant._id, "domain:manage");
     const res = await verifyCustomDomain({
       tenantId: tenant._id,
       domainId: parseObjectId(domainId),
+      actorUserId: staff.user._id,
     });
 
     revalidatePath(`/admin/${tenantSlug}/domains`);
     if (!res.verified) {
-      return { error: "DNS TXT verification record was not found yet." };
+      return { error: res.error || "DNS TXT verification record was not found yet." };
     }
     return { success: true, message: "Domain ownership verified and active!" };
   } catch (err) {
@@ -74,6 +77,15 @@ export default async function TenantAdminDomainsPage({
   const tenantsCol = await platformCollection("tenants");
   const tenant = await tenantsCol.findOne({ slug: tenantSlug });
   if (!tenant) return null;
+
+  try {
+    await requireTenantStaff(tenant._id, "domain:manage");
+  } catch (err: any) {
+    if (err?.code === "UNAUTHENTICATED") {
+      redirect(`/auth/login?redirect=/admin/${tenantSlug}/domains`);
+    }
+    return <AdminForbiddenCard tenantSlug={tenantSlug} sectionName="Custom Domains" />;
+  }
 
   const customDomainsCol = await platformCollection("customDomains");
   const domains = await customDomainsCol.find({ tenantId: tenant._id }).toArray();

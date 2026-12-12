@@ -31,12 +31,15 @@ export async function checkRateLimit(options: RateLimitOptions): Promise<RateLim
     };
   }
 
-  const now = new Date();
-  const expiresAt = new Date(now.getTime() + options.windowSeconds * 1000);
+  const nowMs = Date.now();
+  const windowMs = options.windowSeconds * 1000;
+  const bucket = Math.floor(nowMs / windowMs);
+  const bucketKey = `${options.key}:${bucket}`;
+  const expiresAt = new Date((bucket + 1) * windowMs);
   const col = await platformCollection("rateLimits");
 
   const result = await col.findOneAndUpdate(
-    { _id: options.key },
+    { _id: bucketKey },
     {
       $inc: { count: 1 },
       $setOnInsert: { expiresAt },

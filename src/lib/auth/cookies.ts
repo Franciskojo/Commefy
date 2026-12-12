@@ -10,7 +10,7 @@ export function getCustomerCookieName(tenantId: ObjectId | string): string {
   return `sf_c_${idStr(tenantId)}`;
 }
 
-async function shouldUseSecureCookie(): Promise<boolean> {
+export async function shouldUseSecureCookie(): Promise<boolean> {
   const env = getEnv();
   try {
     const h = await headers();

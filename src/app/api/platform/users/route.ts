@@ -82,11 +82,16 @@ export async function POST(req: NextRequest) {
     });
 
     const bootstrapSecret = getEnv().BOOTSTRAP_SECRET;
-    const providedSecret =
-      req.headers.get("x-bootstrap-secret") ||
-      (typeof body.bootstrapSecret === "string" ? body.bootstrapSecret : "");
+    const providedSecret = req.headers.get("x-bootstrap-secret") || "";
     const secretValid = Boolean(bootstrapSecret) && safeEqual(providedSecret, bootstrapSecret!);
-    const bootstrapMode = secretValid;
+
+    if (secretValid && superAdminCount > 0) {
+      throw Errors.forbidden(
+        "Initial super-admin bootstrap has already completed. Authenticate as an existing super_admin.",
+      );
+    }
+
+    const bootstrapMode = secretValid && superAdminCount === 0;
 
     let actorUser = await getCurrentUser();
     if (!bootstrapMode) {
@@ -144,7 +149,7 @@ export async function POST(req: NextRequest) {
         discardedAdminEmail = oldAdmin.email;
       }
     } else if (discardEmail && discardEmail !== email) {
-      const oldAdmin = await usersCol.findOne({ email: discardEmail });
+      const oldAdmin = await usersCol.findOne({ email: discardEmail, platformRole: "super_admin" });
       if (oldAdmin) {
         await invalidateAllUserSessions(oldAdmin._id);
         await usersCol.deleteOne({ _id: oldAdmin._id });
@@ -179,7 +184,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         success: true,
-        sessionToken: token,
+        ...(getEnv().isTest && token ? { sessionToken: token } : {}),
         discardedAdmin: discardedAdminEmail,
         user: {
           id: userId.toHexString(),

@@ -136,38 +136,29 @@ export async function POST(
     const usersCol = await platformCollection("users");
     let targetUser = await usersCol.findOne({ email });
     const now = new Date();
-    const passwordHash = await hashPassword(password);
 
-    if (!targetUser) {
-      const newUserId = new ObjectId();
-      const newUserDoc: UserDoc = {
-        _id: newUserId,
-        email,
-        name: name || email.split("@")[0],
-        passwordHash,
-        status: "active",
-        failedLoginCount: 0,
-        emailVerifiedAt: now,
-        createdAt: now,
-        updatedAt: now,
-      };
-      await usersCol.insertOne(newUserDoc);
-      targetUser = newUserDoc;
-    } else if (name || password) {
-      await usersCol.updateOne(
-        { _id: targetUser._id },
-        {
-          $set: {
-            ...(name ? { name } : {}),
-            passwordHash,
-            status: "active",
-            failedLoginCount: 0,
-            lockedUntil: undefined,
-            updatedAt: now,
-          },
-        },
+    if (targetUser) {
+      // Security: Never overwrite an existing user's passwordHash or profile from a tenant endpoint.
+      throw Errors.conflict(
+        "A user account with this email already exists. Omit 'password' to send a staff invitation instead.",
       );
     }
+
+    const passwordHash = await hashPassword(password);
+    const newUserId = new ObjectId();
+    const newUserDoc: UserDoc = {
+      _id: newUserId,
+      email,
+      name: name || email.split("@")[0],
+      passwordHash,
+      status: "active",
+      failedLoginCount: 0,
+      emailVerifiedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await usersCol.insertOne(newUserDoc);
+    targetUser = newUserDoc;
 
     const db = await tenantDb(tenant._id);
     const existingMembership = await db.memberships.findOne({

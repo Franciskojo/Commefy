@@ -1,6 +1,9 @@
 import React from "react";
-import { platformCollection, rawTenantCollection } from "@/lib/db/collections";
+import { redirect } from "next/navigation";
+import { platformCollection } from "@/lib/db/collections";
 import { tenantDb } from "@/lib/db/scoped";
+import { requireTenantStaff } from "@/lib/auth/context";
+import { AdminForbiddenCard } from "@/components/admin/AdminForbiddenCard";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -18,6 +21,15 @@ export default async function TenantAdminStaffPage({
   const tenantsCol = await platformCollection("tenants");
   const tenant = await tenantsCol.findOne({ slug: tenantSlug });
   if (!tenant) return null;
+
+  try {
+    await requireTenantStaff(tenant._id, "staff:read");
+  } catch (err: any) {
+    if (err?.code === "UNAUTHENTICATED") {
+      redirect(`/auth/login?redirect=/admin/${tenantSlug}/staff`);
+    }
+    return <AdminForbiddenCard tenantSlug={tenantSlug} sectionName="Staff & Permissions" />;
+  }
 
   const db = await tenantDb(tenant._id);
   const memberships = await db.memberships.find({ status: { $ne: "revoked" } }).toArray();

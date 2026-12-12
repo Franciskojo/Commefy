@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { resolveStorefrontTenant } from "@/lib/tenant/resolve";
-import { getCustomerCookieName, getSessionCookie, deleteSessionCookie } from "@/lib/auth/cookies";
-import { invalidateSession } from "@/lib/auth/session";
+import { getCustomerCookieName, getSessionCookie, deleteSessionCookie, shouldUseSecureCookie } from "@/lib/auth/cookies";
+import { invalidateSession, validateSession } from "@/lib/auth/session";
+import { recordAudit } from "@/lib/audit";
 import { FLASH_COOKIE_NAME } from "@/lib/flash";
 
 export async function POST(
@@ -15,16 +16,28 @@ export async function POST(
   const token = await getSessionCookie(cookieName);
 
   if (token) {
+    const session = await validateSession(token);
+    if (session?.customerId) {
+      await recordAudit({
+        tenantId: tenant._id,
+        category: "security",
+        action: "customer.logout",
+        outcome: "success",
+        actor: { type: "customer", id: session.customerId.toHexString() },
+      });
+    }
     await invalidateSession(token);
     await deleteSessionCookie(cookieName);
   }
 
+  const secure = await shouldUseSecureCookie();
   const url = new URL(`/store/${slug}`, request.url);
   const res = NextResponse.redirect(url, { status: 303 });
   res.cookies.set({
     name: cookieName,
     value: "",
     httpOnly: true,
+    secure,
     sameSite: "lax",
     path: "/",
     maxAge: 0,
@@ -37,6 +50,7 @@ export async function POST(
       text: "You have signed out of your customer account.",
     }),
     httpOnly: false,
+    secure,
     sameSite: "lax",
     path: "/",
     maxAge: 20,

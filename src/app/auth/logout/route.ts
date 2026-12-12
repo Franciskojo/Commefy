@@ -1,21 +1,33 @@
 import { NextResponse } from "next/server";
-import { getSessionCookie, deleteSessionCookie, USER_SESSION_COOKIE } from "@/lib/auth/cookies";
-import { invalidateSession } from "@/lib/auth/session";
+import { getSessionCookie, deleteSessionCookie, shouldUseSecureCookie, USER_SESSION_COOKIE } from "@/lib/auth/cookies";
+import { invalidateSession, validateSession } from "@/lib/auth/session";
+import { recordAudit } from "@/lib/audit";
 import { FLASH_COOKIE_NAME } from "@/lib/flash";
 
 export async function POST(request: Request) {
   const token = await getSessionCookie(USER_SESSION_COOKIE);
   if (token) {
+    const session = await validateSession(token);
+    if (session?.userId) {
+      await recordAudit({
+        category: "security",
+        action: "user.logout",
+        outcome: "success",
+        actor: { type: "user", id: session.userId.toHexString() },
+      });
+    }
     await invalidateSession(token);
     await deleteSessionCookie(USER_SESSION_COOKIE);
   }
 
+  const secure = await shouldUseSecureCookie();
   const url = new URL("/auth/login", request.url);
   const res = NextResponse.redirect(url, { status: 303 });
   res.cookies.set({
     name: USER_SESSION_COOKIE,
     value: "",
     httpOnly: true,
+    secure,
     sameSite: "lax",
     path: "/",
     maxAge: 0,
@@ -28,6 +40,7 @@ export async function POST(request: Request) {
       text: "You have been safely logged out.",
     }),
     httpOnly: false,
+    secure,
     sameSite: "lax",
     path: "/",
     maxAge: 20,

@@ -4,6 +4,7 @@ import { getPaymentProvider } from "@/lib/payments/factory";
 import { confirmOrderPayment } from "@/features/checkout/service";
 import { sha256Hex, decryptSecret } from "@/lib/security/crypto";
 import { logger } from "@/lib/logger";
+import { recordAudit } from "@/lib/audit";
 
 export async function POST(req: NextRequest) {
   try {
@@ -12,7 +13,7 @@ export async function POST(req: NextRequest) {
 
     const provider = getPaymentProvider("stripe");
     const event = provider.parseWebhookEvent(rawBody);
-    if (!event) {
+    if (!event || !event.reference) {
       return NextResponse.json({ error: "Invalid webhook payload" }, { status: 400 });
     }
 
@@ -51,6 +52,19 @@ export async function POST(req: NextRequest) {
     const isValid = provider.verifyWebhookSignature(rawBody, signature, webhookSecret);
     if (!isValid) {
       logger.warn("Invalid Stripe signature or expired timestamp rejected");
+      await recordAudit({
+        tenantId: payment.tenantId,
+        category: "security",
+        action: "webhook.signature_rejected",
+        outcome: "denied",
+        actor: { type: "anonymous" },
+        metadata: {
+          provider: "stripe",
+          scope: "store",
+          reference: event.reference,
+          eventType: event.type,
+        },
+      });
       return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
     }
 

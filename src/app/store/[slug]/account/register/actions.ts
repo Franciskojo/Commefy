@@ -5,6 +5,8 @@ import { reconcileCartOnLogin } from "@/features/cart/service";
 import { platformCollection } from "@/lib/db/collections";
 import { toPublicError } from "@/lib/errors";
 import { setFlashAlert } from "@/lib/flash";
+import { assertRateLimit } from "@/lib/security/ratelimit";
+import { getServerActionClientIp } from "@/lib/security/api-guard";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 
@@ -26,6 +28,14 @@ export async function customerRegisterAction(_prevState: unknown, formData: Form
   }
 
   try {
+    const clientIp = await getServerActionClientIp();
+    await assertRateLimit({
+      key: `sa:cust-register:${slug}:${clientIp}`,
+      max: 10,
+      windowSeconds: 3600,
+      message: "Too many registration attempts. Please try again later.",
+    });
+
     const { customer } = await registerCustomer({
       tenantId: tenant._id,
       name,

@@ -1,6 +1,9 @@
 import React from "react";
+import { redirect } from "next/navigation";
 import { platformCollection } from "@/lib/db/collections";
 import { tenantDb } from "@/lib/db/scoped";
+import { requireTenantStaff } from "@/lib/auth/context";
+import { AdminForbiddenCard } from "@/components/admin/AdminForbiddenCard";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -17,6 +20,15 @@ export default async function TenantAdminSettingsPage({
   const tenantsCol = await platformCollection("tenants");
   const tenant = await tenantsCol.findOne({ slug: tenantSlug });
   if (!tenant) return null;
+
+  try {
+    await requireTenantStaff(tenant._id, "store:update");
+  } catch (err: any) {
+    if (err?.code === "UNAUTHENTICATED") {
+      redirect(`/auth/login?redirect=/admin/${tenantSlug}/settings`);
+    }
+    return <AdminForbiddenCard tenantSlug={tenantSlug} sectionName="Store Settings" />;
+  }
 
   const db = await tenantDb(tenant._id);
   const settings = await db.storeSettings.findOne({});

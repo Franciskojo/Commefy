@@ -1,11 +1,12 @@
 "use server";
 
-import { getSessionCookie, USER_SESSION_COOKIE } from "@/lib/auth/cookies";
-import { validateSession, markSessionMfaVerified } from "@/lib/auth/session";
+import { getSessionCookie, deleteSessionCookie, USER_SESSION_COOKIE } from "@/lib/auth/cookies";
+import { validateSession, markSessionMfaVerified, invalidateSession } from "@/lib/auth/session";
 import { platformCollection, rawTenantCollection } from "@/lib/db/collections";
-import { decryptSecret } from "@/lib/security/crypto";
+import { decryptSecret, sha256Hex } from "@/lib/security/crypto";
 import { verifyTotpCode, verifyAndConsumeRecoveryCode } from "@/lib/auth/totp";
-import { Errors, toPublicError } from "@/lib/errors";
+import { Errors, isAppError, toPublicError } from "@/lib/errors";
+import { assertRateLimit } from "@/lib/security/ratelimit";
 import { recordAudit } from "@/lib/audit";
 import { setFlashAlert } from "@/lib/flash";
 import { redirect } from "next/navigation";
@@ -33,6 +34,19 @@ export async function verifyMfaAction(_prevState: unknown, formData: FormData): 
   let redirectUrl: string;
 
   try {
+    try {
+      await assertRateLimit({
+        key: `mfa:session:${sha256Hex(token).slice(0, 16)}`,
+        max: 5,
+        windowSeconds: 300,
+        message: "Too many failed MFA attempts. Please sign in again.",
+      });
+    } catch (rateErr) {
+      await invalidateSession(token);
+      await deleteSessionCookie(USER_SESSION_COOKIE);
+      throw rateErr;
+    }
+
     const aad = `user:${user._id.toHexString()}:totp`;
     const secret = decryptSecret(user.mfa.secretEnc, aad);
 
@@ -88,6 +102,9 @@ export async function verifyMfaAction(_prevState: unknown, formData: FormData): 
       text: `Signed in as ${user.name}.`,
     });
   } catch (err) {
+    if (isAppError(err) && err.code === "RATE_LIMITED") {
+      return { error: err.message };
+    }
     const pub = toPublicError(err);
     return { error: pub.body.message };
   }

@@ -18,6 +18,7 @@ import {
   Menu,
   X,
   Store,
+  ScrollText,
 } from "lucide-react";
 
 interface AdminNavProps {
@@ -54,6 +55,7 @@ export function AdminNav({ tenantSlug, tenantName, staffName, staffRole }: Admin
     { href: `/admin/${tenantSlug}/payments`, label: "Payment Gateway", icon: CreditCard },
     { href: `/admin/${tenantSlug}/domains`, label: "Custom Domain", icon: Globe },
     { href: `/admin/${tenantSlug}/billing`, label: "Subscription", icon: Sparkles },
+    { href: `/admin/${tenantSlug}/audit`, label: "Audit Trail", icon: ScrollText },
   ];
 
   const renderNavLinks = (onNavigate?: () => void) => (

@@ -4,16 +4,16 @@ import { loginUser } from "@/features/staff/service";
 import { rawTenantCollection, platformCollection } from "@/lib/db/collections";
 import { toPublicError } from "@/lib/errors";
 import { setFlashAlert } from "@/lib/flash";
+import { safeRedirectPath } from "@/lib/security/sanitize";
+import { assertRateLimit } from "@/lib/security/ratelimit";
+import { getServerActionClientIp } from "@/lib/security/api-guard";
 import { redirect } from "next/navigation";
 
 export async function loginAction(_prevState: unknown, formData: FormData): Promise<{ error?: string }> {
   const email = (formData.get("email") as string)?.trim();
   const password = formData.get("password") as string;
   const requestedRedirect = (formData.get("redirect") as string)?.trim() || "";
-  const safeRedirect =
-    requestedRedirect.startsWith("/") && !requestedRedirect.startsWith("//")
-      ? requestedRedirect
-      : "";
+  const safeRedirect = safeRedirectPath(requestedRedirect, "");
 
   if (!email || !password) {
     return { error: "Email and password are required" };
@@ -22,6 +22,14 @@ export async function loginAction(_prevState: unknown, formData: FormData): Prom
   let redirectUrl: string;
 
   try {
+    const clientIp = await getServerActionClientIp();
+    await assertRateLimit({
+      key: `sa:login:${clientIp}`,
+      max: 15,
+      windowSeconds: 60,
+      message: "Too many sign-in attempts. Please wait a minute and try again.",
+    });
+
     const result = await loginUser({ email, password });
 
     if (result.mfaRequired) {

@@ -3,7 +3,9 @@ import { type ObjectId } from "mongodb";
 import { platformCollection, rawTenantCollection } from "@/lib/db/collections";
 import { tenantDb } from "@/lib/db/scoped";
 import { Errors } from "@/lib/errors";
+import { recordAudit } from "@/lib/audit";
 import type { SubscriptionPlanDoc, SubscriptionDoc, PlanFeatures, PlanLimits } from "@/lib/db/types";
+import type { VerifyPaymentResult } from "@/lib/payments/types";
 
 export const DEFAULT_PLANS: SubscriptionPlanDoc[] = [
   {
@@ -160,6 +162,52 @@ export async function hasFeatureEntitlement(
   return plan.features[feature] ?? false;
 }
 
+export interface SubscriptionPaymentCheckInput {
+  expectedTenantId: string;
+  expectedPlanId: string;
+  planPriceMonthly: number;
+  planCurrency: string;
+  verifyResult: VerifyPaymentResult;
+}
+
+/**
+ * Verifies that a provider transaction belongs to SaaS subscription billing for this exact
+ * tenant and plan, and that the verified paid amount and currency cover the plan price.
+ */
+export function verifySubscriptionPaymentMatch(
+  params: SubscriptionPaymentCheckInput,
+): { ok: boolean; reason?: string } {
+  const { verifyResult } = params;
+  if (!verifyResult.verified || verifyResult.status !== "succeeded") {
+    return { ok: false, reason: "Payment has not succeeded." };
+  }
+
+  const raw = (verifyResult.raw || {}) as Record<string, unknown>;
+  const metadata = (raw.metadata || {}) as Record<string, unknown>;
+
+  if (metadata.scope !== "billing") {
+    return { ok: false, reason: "Payment reference is not a billing transaction." };
+  }
+  if (metadata.tenantId !== params.expectedTenantId) {
+    return { ok: false, reason: "Payment tenant mismatch." };
+  }
+  if (metadata.planId !== params.expectedPlanId) {
+    return { ok: false, reason: "Payment plan mismatch." };
+  }
+  if (
+    typeof verifyResult.amount !== "number" ||
+    !Number.isFinite(verifyResult.amount) ||
+    verifyResult.amount < params.planPriceMonthly
+  ) {
+    return { ok: false, reason: "Verified payment amount is less than the plan price." };
+  }
+  if ((verifyResult.currency || "").toUpperCase() !== params.planCurrency.toUpperCase()) {
+    return { ok: false, reason: "Payment currency does not match plan currency." };
+  }
+
+  return { ok: true };
+}
+
 export async function activatePaidSubscription(params: {
   tenantId: ObjectId;
   planId: string;
@@ -252,6 +300,22 @@ export async function activatePaidSubscription(params: {
       updatedAt: now,
     });
   }
+
+  await recordAudit({
+    tenantId: params.tenantId,
+    category: "billing",
+    action: "subscription.activated",
+    outcome: "success",
+    actor: { type: "system" },
+    target: { type: "subscription", id: existing._id.toHexString() },
+    metadata: {
+      planId: plan._id,
+      provider: params.provider,
+      reference: params.reference,
+      amountPaid: params.amountPaid ?? plan.priceMonthly,
+      currency: params.currency ?? plan.currency,
+    },
+  });
 
   return existing;
 }

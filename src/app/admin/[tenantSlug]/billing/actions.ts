@@ -7,6 +7,7 @@ import { requireTenantStaff } from "@/lib/auth/context";
 import { DEFAULT_PLANS, activatePaidSubscription, ensureDefaultPlans } from "@/features/subscriptions/service";
 import { getPaymentProvider } from "@/lib/payments/factory";
 import { getEnv } from "@/lib/env";
+import { getTrustedAppOrigin } from "@/lib/security/url";
 import { recordAudit } from "@/lib/audit";
 import { Errors, toPublicError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
@@ -59,11 +60,9 @@ export async function upgradeSubscriptionPlanAction(formData: FormData) {
       redirectUrl = `/admin/${tenantSlug}/billing?upgraded=${encodeURIComponent(targetPlan.name)}`;
     } else {
       // Paystack Subscription Checkout
-      const headerList = await headers();
-      const host = headerList.get("host") || env.PLATFORM_ROOT_DOMAIN || "localhost:3000";
-      const proto = host.includes("localhost") ? "http" : "https";
-      const callbackUrl = `${proto}://${host}/admin/${tenantSlug}/billing?planId=${encodeURIComponent(targetPlan._id)}`;
-      const cancelUrl = `${proto}://${host}/admin/${tenantSlug}/billing`;
+      const origin = getTrustedAppOrigin();
+      const callbackUrl = `${origin}/admin/${tenantSlug}/billing?planId=${encodeURIComponent(targetPlan._id)}`;
+      const cancelUrl = `${origin}/admin/${tenantSlug}/billing`;
 
       const paystack = getPaymentProvider("paystack");
       const mode = env.PAYSTACK_SECRET_KEY.startsWith("sk_live_") ? "live" : "test";
