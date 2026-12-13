@@ -24,18 +24,18 @@ export default function HomePage() {
       <LandingHeader />
 
       {/* Hero Section */}
-      <section className="relative pt-24 pb-20 px-4 sm:px-6 lg:px-8 overflow-hidden">
+      <section className="relative pt-14 sm:pt-24 pb-14 sm:pb-20 px-4 sm:px-6 lg:px-8 overflow-hidden">
         {/* Glow backdrop */}
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[450px] bg-indigo-600/15 blur-[160px] rounded-full pointer-events-none" />
         <div className="absolute top-1/4 right-1/4 w-[400px] h-[300px] bg-violet-600/10 blur-[130px] rounded-full pointer-events-none" />
 
-        <div className="max-w-5xl mx-auto text-center relative z-10 space-y-8">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-950/80 border border-indigo-500/30 text-indigo-300 text-xs font-semibold backdrop-blur-md">
-            <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
+        <div className="max-w-5xl mx-auto text-center relative z-10 space-y-6 sm:space-y-8">
+          <div className="inline-flex flex-wrap justify-center items-center gap-2 max-w-full px-4 py-1.5 rounded-full bg-indigo-950/80 border border-indigo-500/30 text-indigo-300 text-xs font-semibold backdrop-blur-md text-center">
+            <Sparkles className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
             <span>Next-Generation Multi-Tenant Commerce Architecture</span>
           </div>
 
-          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black text-white tracking-tight leading-[1.08]">
+          <h1 className="text-3xl sm:text-6xl lg:text-7xl font-black text-white tracking-tight leading-[1.08]">
             The sovereign engine for{" "}
             <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-violet-400 to-pink-400">
               modern commerce brands.
@@ -92,8 +92,8 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="p-8 rounded-3xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm space-y-4 hover:border-indigo-500/50 transition-colors">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
+            <div className="p-5 sm:p-8 rounded-3xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm space-y-4 hover:border-indigo-500/50 transition-colors">
               <div className="w-12 h-12 rounded-2xl bg-indigo-600/10 text-indigo-400 flex items-center justify-center border border-indigo-500/20">
                 <Building2 className="w-6 h-6" />
               </div>
@@ -103,7 +103,7 @@ export default function HomePage() {
               </p>
             </div>
 
-            <div className="p-8 rounded-3xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm space-y-4 hover:border-violet-500/50 transition-colors">
+            <div className="p-5 sm:p-8 rounded-3xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm space-y-4 hover:border-violet-500/50 transition-colors">
               <div className="w-12 h-12 rounded-2xl bg-violet-600/10 text-violet-400 flex items-center justify-center border border-violet-500/20">
                 <Cpu className="w-6 h-6" />
               </div>
@@ -113,7 +113,7 @@ export default function HomePage() {
               </p>
             </div>
 
-            <div className="p-8 rounded-3xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm space-y-4 hover:border-pink-500/50 transition-colors">
+            <div className="p-5 sm:p-8 rounded-3xl bg-slate-900/60 border border-slate-800 backdrop-blur-sm space-y-4 hover:border-pink-500/50 transition-colors">
               <div className="w-12 h-12 rounded-2xl bg-pink-600/10 text-pink-400 flex items-center justify-center border border-pink-500/20">
                 <CreditCard className="w-6 h-6" />
               </div>
@@ -128,8 +128,8 @@ export default function HomePage() {
 
       {/* Tenant Isolation Section */}
       <section id="tenancy" className="scroll-mt-20 py-20 px-4 sm:px-6 lg:px-8 border-t border-slate-900">
-        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          <div className="lg:col-span-6 space-y-6">
+        <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          <div className="lg:col-span-6 min-w-0 space-y-6">
             <Badge variant="neutral" className="font-mono text-xs text-indigo-400 border-indigo-500/20">
               DEFENSE-IN-DEPTH TENANCY
             </Badge>
@@ -179,8 +179,8 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="lg:col-span-6">
-            <div className="rounded-3xl bg-slate-900/80 border border-slate-800 p-6 sm:p-8 shadow-2xl space-y-4 font-mono text-xs">
+          <div className="lg:col-span-6 min-w-0">
+            <div className="rounded-3xl bg-slate-900/80 border border-slate-800 p-5 sm:p-8 shadow-2xl space-y-4 font-mono text-xs">
               <div className="flex items-center justify-between border-b border-slate-800 pb-4">
                 <span className="text-slate-400">src/lib/db/scoped.ts</span>
                 <Badge variant="success">ENFORCED</Badge>
@@ -269,9 +269,9 @@ const products = await db.products
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            <div className="p-8 rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950/40 to-slate-900 border border-indigo-500/30 space-y-6">
-              <div className="flex items-center justify-between">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 sm:gap-8">
+            <div className="p-5 sm:p-8 rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950/40 to-slate-900 border border-indigo-500/30 space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-black text-2xl text-white tracking-tight">Apex Gear</span>
                 <Badge variant="success">OUTDOOR & TECHNICAL</Badge>
               </div>
@@ -279,16 +279,16 @@ const products = await db.products
                 High-performance alpine packs, waterproof shells, and titanium camp stoves featuring multi-attribute variant selections and stock counters.
               </p>
               <div className="flex items-center gap-4 pt-2">
-                <Link href="/store/apex-gear">
-                  <Button className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold">
+                <Link href="/store/apex-gear" className="w-full sm:w-auto">
+                  <Button className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-500 text-white font-bold">
                     Visit Apex Gear <ArrowRight className="w-4 h-4 ml-1.5" />
                   </Button>
                 </Link>
               </div>
             </div>
 
-            <div className="p-8 rounded-3xl bg-gradient-to-br from-slate-900 via-violet-950/40 to-slate-900 border border-violet-500/30 space-y-6">
-              <div className="flex items-center justify-between">
+            <div className="p-5 sm:p-8 rounded-3xl bg-gradient-to-br from-slate-900 via-violet-950/40 to-slate-900 border border-violet-500/30 space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-black text-2xl text-white tracking-tight">Luxe Apparel</span>
                 <Badge variant="neutral" className="text-violet-300 border-violet-500/30">MINIMALIST FASHION</Badge>
               </div>
@@ -296,8 +296,8 @@ const products = await db.products
                 Tailored cashmere knitwear, oversized blazers, and Italian leather accessories with curated imagery, size selectors, and instant cart reviews.
               </p>
               <div className="flex items-center gap-4 pt-2">
-                <Link href="/store/luxe-apparel">
-                  <Button className="bg-violet-600 hover:bg-violet-500 text-white font-bold">
+                <Link href="/store/luxe-apparel" className="w-full sm:w-auto">
+                  <Button className="w-full sm:w-auto bg-violet-600 hover:bg-violet-500 text-white font-bold">
                     Visit Luxe Apparel <ArrowRight className="w-4 h-4 ml-1.5" />
                   </Button>
                 </Link>

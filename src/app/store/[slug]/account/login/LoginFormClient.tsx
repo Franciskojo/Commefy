@@ -28,13 +28,13 @@ export function LoginFormClient({
 
   return (
     <Card className="shadow-xl border-slate-200">
-      <CardHeader>
-        <CardTitle className="text-xl font-bold text-slate-900">Sign in to your account</CardTitle>
+      <CardHeader className="p-4 sm:p-6">
+        <CardTitle className="text-lg sm:text-xl font-bold text-slate-900">Sign in to your account</CardTitle>
         <CardDescription>
           View your order history, tracking details, and save your preferences on {storeName}
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="p-4 sm:p-6">
         {state?.error && (
           <div className="mb-4 p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs font-medium flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-rose-600 shrink-0" />
@@ -55,17 +55,17 @@ export function LoginFormClient({
                 required
                 placeholder="you@example.com"
                 autoComplete="email"
-                className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
+                className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
               />
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-semibold text-slate-700">Password *</label>
               <Link
                 href={`/store/${slug}/account/forgot-password`}
-                className="text-xs font-semibold text-indigo-600 hover:text-indigo-700"
+                className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 py-0.5"
               >
                 Forgot password?
               </Link>
@@ -76,7 +76,7 @@ export function LoginFormClient({
               placeholder="••••••••••••"
               autoComplete="current-password"
               leftIcon={<Lock className="w-4 h-4 text-slate-400" />}
-              className="w-full pl-10 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
+              className="w-full min-h-[44px] pl-10 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
             />
           </div>
 
@@ -84,14 +84,14 @@ export function LoginFormClient({
             type="submit"
             disabled={isPending}
             style={{ backgroundColor: primaryColor }}
-            className="w-full text-white font-bold py-2.5 rounded-xl transition-all shadow-md mt-2"
+            className="w-full min-h-[46px] text-white font-bold py-2.5 rounded-xl transition-all shadow-md mt-2"
           >
             {isPending ? "Signing in..." : "Sign In"}
             <ArrowRight className="w-4 h-4 ml-1.5" />
           </Button>
         </form>
       </CardContent>
-      <CardFooter className="flex flex-col gap-2 border-t border-slate-100 pt-4 text-center">
+      <CardFooter className="p-4 sm:p-6 flex flex-col gap-2 border-t border-slate-100 pt-4 text-center">
         <p className="text-xs text-slate-500">
           New customer?{" "}
           <Link

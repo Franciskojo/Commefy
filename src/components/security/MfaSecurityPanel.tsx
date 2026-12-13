@@ -251,7 +251,7 @@ export function MfaSecurityPanel({
                   6-digit time-based verification code.
                 </p>
               </div>
-              <Button onClick={handleStartSetup} disabled={isPending} className="shrink-0">
+              <Button onClick={handleStartSetup} disabled={isPending} className="w-full sm:w-auto shrink-0">
                 <Smartphone className="w-4 h-4 mr-1.5" />
                 {isPending ? "Generating Key..." : "Enable Two-Factor Authentication"}
               </Button>
@@ -274,7 +274,7 @@ export function MfaSecurityPanel({
                   in a password manager or print them out in case you lose your phone.
                 </CardDescription>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <Button variant="secondary" size="sm" onClick={handleCopyRecoveryCodes}>
                   {copiedCodes ? (
                     <>
@@ -386,7 +386,7 @@ export function MfaSecurityPanel({
                   />
                 </div>
 
-                <div className="flex items-center gap-2 pt-2">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2">
                   <Button type="submit" disabled={isPending || enrollCode.length !== 6}>
                     <ShieldCheck className="w-4 h-4 mr-1.5" />
                     {isPending ? "Verifying..." : "Verify & Activate MFA"}

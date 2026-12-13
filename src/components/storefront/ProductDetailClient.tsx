@@ -187,8 +187,8 @@ export function ProductDetailClient({
         )}
 
         {/* Quantity & Add to Cart */}
-        <div className="flex items-center gap-4 pt-4">
-          <div className="flex items-center border border-slate-300 rounded-xl bg-white p-1">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 pt-4">
+          <div className="flex items-center justify-between sm:justify-start border border-slate-300 rounded-xl bg-white p-1">
             <button
               onClick={() => setQuantity(Math.max(1, quantity - 1))}
               disabled={quantity <= 1 || !inStock}
@@ -300,7 +300,7 @@ export function ProductDetailClient({
         </div>
 
         {/* Trust & Guarantee Box */}
-        <div className="grid grid-cols-3 gap-3 pt-6 border-t border-slate-100 text-center">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3 pt-6 border-t border-slate-100 text-center">
           <div className="p-3 bg-slate-50 rounded-xl space-y-1">
             <Shield className="w-5 h-5 text-indigo-600 mx-auto" />
             <p className="text-xs font-bold text-slate-900">Secure Store</p>

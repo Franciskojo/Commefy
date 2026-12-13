@@ -77,7 +77,7 @@ export function PlatformNav({ actorName, actorRole }: PlatformNavProps) {
   return (
     <>
       {/* Mobile Top App Bar */}
-      <div className="lg:hidden sticky top-0 z-40 bg-slate-950 border-b border-slate-800 px-4 py-3 flex items-center justify-between text-white">
+      <div className="lg:hidden sticky top-0 z-40 h-14 bg-slate-950 border-b border-slate-800 px-4 flex items-center justify-between text-white">
         <Link href="/platform" className="flex items-center gap-2">
           <ShieldAlert className="w-5 h-5 text-indigo-400" />
           <div>
@@ -99,7 +99,7 @@ export function PlatformNav({ actorName, actorRole }: PlatformNavProps) {
 
       {/* Mobile Drawer Dropdown */}
       {mobileOpen && (
-        <div className="lg:hidden fixed inset-x-0 top-[57px] bottom-0 z-50 bg-slate-950/95 backdrop-blur-xl border-t border-slate-800 flex flex-col p-4 animate-in slide-in-from-top-2 duration-200">
+        <div className="lg:hidden fixed inset-x-0 top-14 bottom-0 z-50 bg-slate-950/95 backdrop-blur-xl border-t border-slate-800 flex flex-col p-4 pb-[max(1rem,env(safe-area-inset-bottom))] animate-in slide-in-from-top-2 duration-200">
           <div className="flex-1 overflow-y-auto">
             {renderNavLinks(() => setMobileOpen(false))}
           </div>

@@ -106,16 +106,16 @@ export default async function TenantAdminStaffPage({
               return (
                 <div
                   key={m._id.toHexString()}
-                  className="p-4 flex items-center justify-between gap-4"
+                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4"
                 >
-                  <div>
-                    <p className="font-bold text-sm text-slate-900">
+                  <div className="min-w-0">
+                    <p className="font-bold text-sm text-slate-900 truncate">
                       {u ? u.name : m.invitedEmail}
                     </p>
-                    <p className="text-xs text-slate-500">{u ? u.email : "Invitation pending"}</p>
+                    <p className="text-xs text-slate-500 truncate">{u ? u.email : "Invitation pending"}</p>
                   </div>
 
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0">
                     <Badge variant={isOwner ? "default" : "neutral"}>
                       {m.role.replace("_", " ")}
                     </Badge>

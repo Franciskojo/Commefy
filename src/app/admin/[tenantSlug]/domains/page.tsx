@@ -145,10 +145,10 @@ export default async function TenantAdminDomainsPage({
                 key={dom._id.toHexString()}
                 className="p-5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-4"
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Globe className="w-5 h-5 text-indigo-600" />
-                    <span className="font-bold text-slate-900 text-base">{dom.hostname}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Globe className="w-5 h-5 text-indigo-600 shrink-0" />
+                    <span className="font-bold text-slate-900 text-base break-all">{dom.hostname}</span>
                   </div>
                   <Badge variant={dom.status === "verified" ? "success" : "warning"}>
                     {dom.status}
@@ -160,7 +160,7 @@ export default async function TenantAdminDomainsPage({
                     <p className="font-semibold text-slate-800">
                       DNS TXT Verification Required:
                     </p>
-                    <p className="text-slate-600 font-mono bg-slate-100 p-2 rounded">
+                    <p className="text-slate-600 font-mono bg-slate-100 p-2 rounded break-all">
                       Record: TXT · Host: _sf-verification · Value: {dom.verificationToken}
                     </p>
                     <SweetForm

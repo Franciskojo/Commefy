@@ -86,7 +86,7 @@ export default async function TenantAdminOverviewPage({
 
       {/* Low Stock Warning Banner (if any) */}
       {lowStockItems.length > 0 && (
-        <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl flex items-center justify-between gap-4">
+        <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
           <div className="flex items-center gap-3">
             <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
             <div>
@@ -198,45 +198,47 @@ export default async function TenantAdminOverviewPage({
         </CardHeader>
 
         <CardContent className="pt-6">
-          <div className="h-48 flex items-end justify-between gap-2 sm:gap-4 px-2">
-            {days.map((day) => {
-              const heightPercent = Math.max(Math.round((day.revenue / maxDailyRevenue) * 100), 4);
+          <div className="overflow-x-auto pb-2">
+            <div className="min-w-[460px] h-48 flex items-end justify-between gap-2 sm:gap-4 px-2">
+              {days.map((day) => {
+                const heightPercent = Math.max(Math.round((day.revenue / maxDailyRevenue) * 100), 4);
 
-              return (
-                <div key={day.dateKey} className="flex-1 flex flex-col items-center h-full justify-end group">
-                  {/* Tooltip / Amount label on hover or if revenue > 0 */}
-                  <div className="mb-2 text-center opacity-70 group-hover:opacity-100 transition-opacity">
-                    <span className="text-[11px] font-bold text-slate-700 block">
-                      {day.revenue > 0 ? formatMoney(day.revenue, currency) : "–"}
-                    </span>
-                    <span className="text-[9px] text-slate-400 block font-medium">
-                      {day.orderCount} {day.orderCount === 1 ? "order" : "orders"}
-                    </span>
-                  </div>
+                return (
+                  <div key={day.dateKey} className="flex-1 flex flex-col items-center h-full justify-end group">
+                    {/* Tooltip / Amount label on hover or if revenue > 0 */}
+                    <div className="mb-2 text-center opacity-70 group-hover:opacity-100 transition-opacity">
+                      <span className="text-[11px] font-bold text-slate-700 block">
+                        {day.revenue > 0 ? formatMoney(day.revenue, currency) : "–"}
+                      </span>
+                      <span className="text-[9px] text-slate-400 block font-medium">
+                        {day.orderCount} {day.orderCount === 1 ? "order" : "orders"}
+                      </span>
+                    </div>
 
-                  {/* Bar */}
-                  <div className="w-full max-w-[48px] bg-slate-100 rounded-t-lg h-36 flex items-end p-0.5">
-                    <div
-                      style={{ height: `${heightPercent}%` }}
-                      className={`w-full rounded-t-md transition-all duration-300 ${
-                        day.revenue > 0
-                          ? "bg-gradient-to-t from-indigo-600 to-violet-500 shadow-sm"
-                          : "bg-slate-200"
+                    {/* Bar */}
+                    <div className="w-full max-w-[48px] bg-slate-100 rounded-t-lg h-36 flex items-end p-0.5">
+                      <div
+                        style={{ height: `${heightPercent}%` }}
+                        className={`w-full rounded-t-md transition-all duration-300 ${
+                          day.revenue > 0
+                            ? "bg-gradient-to-t from-indigo-600 to-violet-500 shadow-sm"
+                            : "bg-slate-200"
+                        }`}
+                      />
+                    </div>
+
+                    {/* Day label */}
+                    <span
+                      className={`mt-2 text-[10px] sm:text-xs font-medium text-center truncate ${
+                        day.isToday ? "text-indigo-600 font-bold" : "text-slate-500"
                       }`}
-                    />
+                    >
+                      {day.label}
+                    </span>
                   </div>
-
-                  {/* Day label */}
-                  <span
-                    className={`mt-2 text-[10px] sm:text-xs font-medium text-center truncate ${
-                      day.isToday ? "text-indigo-600 font-bold" : "text-slate-500"
-                    }`}
-                  >
-                    {day.label}
-                  </span>
-                </div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         </CardContent>
       </Card>

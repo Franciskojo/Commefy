@@ -21,28 +21,31 @@ export function Header({
 
   return (
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-100 transition-shadow">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-4">
         {/* Mobile menu trigger */}
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="lg:hidden p-2 text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-100"
+          className="lg:hidden p-2 text-slate-600 hover:text-slate-900 rounded-lg hover:bg-slate-100 shrink-0"
+          aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
         >
           {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
         </button>
 
         {/* Brand / Logo */}
-        <Link href={`/store/${storeSlug}`} className="flex items-center gap-3 shrink-0">
+        <Link href={`/store/${storeSlug}`} className="flex items-center gap-2.5 min-w-0 flex-1 lg:flex-initial">
           {logoUrl ? (
-            <img src={logoUrl} alt={storeName} className="h-10 w-auto object-contain rounded-md" />
+            <img src={logoUrl} alt={storeName} className="h-9 sm:h-10 w-auto object-contain rounded-md shrink-0" />
           ) : (
             <div
-              className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-bold text-lg shadow-sm"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-white font-bold text-base sm:text-lg shadow-sm shrink-0"
               style={{ backgroundColor: primaryColor }}
             >
               {storeName.slice(0, 1).toUpperCase()}
             </div>
           )}
-          <span className="font-extrabold text-xl tracking-tight text-slate-900">{storeName}</span>
+          <span className="font-extrabold text-base sm:text-xl tracking-tight text-slate-900 truncate">
+            {storeName}
+          </span>
         </Link>
 
         {/* Desktop Navigation */}
@@ -74,7 +77,7 @@ export function Header({
         </nav>
 
         {/* Right Action Icons */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1 sm:gap-3 shrink-0">
           <Link
             href={`/store/${storeSlug}/account`}
             className="p-2.5 text-slate-600 hover:text-slate-900 rounded-full hover:bg-slate-100 transition-colors"

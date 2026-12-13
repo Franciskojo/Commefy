@@ -312,14 +312,14 @@ export function AuditTrailView({
             <table className="w-full text-left text-sm">
               <thead className="bg-slate-50 text-slate-500 uppercase text-[11px] font-bold border-b border-slate-200">
                 <tr>
-                  <th className="px-5 py-3.5">Timestamp</th>
-                  {showTenantColumn && <th className="px-5 py-3.5">Store</th>}
-                  <th className="px-5 py-3.5">Category</th>
-                  <th className="px-5 py-3.5">Action</th>
-                  <th className="px-5 py-3.5">Outcome</th>
-                  <th className="px-5 py-3.5">Actor</th>
-                  <th className="px-5 py-3.5">Target</th>
-                  <th className="px-5 py-3.5 text-right">Details</th>
+                  <th className="px-3 sm:px-5 py-3 sm:py-3.5">Timestamp</th>
+                  {showTenantColumn && <th className="px-3 sm:px-5 py-3 sm:py-3.5">Store</th>}
+                  <th className="px-3 sm:px-5 py-3 sm:py-3.5">Category</th>
+                  <th className="px-3 sm:px-5 py-3 sm:py-3.5">Action</th>
+                  <th className="px-3 sm:px-5 py-3 sm:py-3.5">Outcome</th>
+                  <th className="px-3 sm:px-5 py-3 sm:py-3.5">Actor</th>
+                  <th className="px-3 sm:px-5 py-3 sm:py-3.5">Target</th>
+                  <th className="px-3 sm:px-5 py-3 sm:py-3.5 text-right">Details</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs">
@@ -332,7 +332,7 @@ export function AuditTrailView({
                   return (
                     <React.Fragment key={log.id}>
                       <tr className="hover:bg-slate-50/70 transition-colors">
-                        <td className="px-5 py-3.5 text-slate-500 whitespace-nowrap">
+                        <td className="px-3 sm:px-5 py-3 sm:py-3.5 text-slate-500 whitespace-nowrap">
                           <div className="flex items-center gap-1.5">
                             <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                             <time dateTime={log.createdAt} className="font-mono text-[11px]">
@@ -342,7 +342,7 @@ export function AuditTrailView({
                         </td>
 
                         {showTenantColumn && (
-                          <td className="px-5 py-3.5 whitespace-nowrap">
+                          <td className="px-3 sm:px-5 py-3 sm:py-3.5 whitespace-nowrap">
                             {log.tenantSlug ? (
                               <div className="flex items-center gap-1.5">
                                 <Store className="w-3.5 h-3.5 text-slate-400" />
@@ -356,7 +356,7 @@ export function AuditTrailView({
                           </td>
                         )}
 
-                        <td className="px-5 py-3.5 whitespace-nowrap">
+                        <td className="px-3 sm:px-5 py-3 sm:py-3.5 whitespace-nowrap">
                           <span
                             className={`px-2 py-0.5 rounded-md text-[11px] font-bold uppercase ${getCategoryStyle(
                               log.category,
@@ -366,11 +366,11 @@ export function AuditTrailView({
                           </span>
                         </td>
 
-                        <td className="px-5 py-3.5 font-mono font-bold text-slate-900 whitespace-nowrap">
+                        <td className="px-3 sm:px-5 py-3 sm:py-3.5 font-mono font-bold text-slate-900 whitespace-nowrap">
                           {log.action}
                         </td>
 
-                        <td className="px-5 py-3.5 whitespace-nowrap">
+                        <td className="px-3 sm:px-5 py-3 sm:py-3.5 whitespace-nowrap">
                           <Badge
                             variant={isSuccess ? "success" : isDenied ? "danger" : "warning"}
                           >
@@ -378,7 +378,7 @@ export function AuditTrailView({
                           </Badge>
                         </td>
 
-                        <td className="px-5 py-3.5 text-slate-700">
+                        <td className="px-3 sm:px-5 py-3 sm:py-3.5 text-slate-700">
                           <div>
                             <span className="font-semibold text-slate-900">
                               {log.actor.email || log.actor.type}
@@ -391,7 +391,7 @@ export function AuditTrailView({
                           </div>
                         </td>
 
-                        <td className="px-5 py-3.5 text-slate-600 font-mono text-[11px]">
+                        <td className="px-3 sm:px-5 py-3 sm:py-3.5 text-slate-600 font-mono text-[11px]">
                           {log.target ? (
                             <span className="inline-block truncate max-w-[160px]">
                               {log.target.type}
@@ -402,7 +402,7 @@ export function AuditTrailView({
                           )}
                         </td>
 
-                        <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                        <td className="px-3 sm:px-5 py-3 sm:py-3.5 text-right whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() => setExpandedId(isExpanded ? null : log.id)}
@@ -439,11 +439,11 @@ export function AuditTrailView({
                                 </p>
                               </div>
 
-                              <div className="md:col-span-2 space-y-1">
+                              <div className="md:col-span-2 space-y-1 min-w-0">
                                 <p className="font-semibold text-slate-700">
                                   Redacted Event Metadata
                                 </p>
-                                <pre className="p-3 rounded-lg bg-slate-900 text-slate-100 font-mono text-[11px] overflow-x-auto max-h-56">
+                                <pre className="p-3 rounded-lg bg-slate-900 text-slate-100 font-mono text-[11px] overflow-x-auto max-w-[calc(100vw-4rem)] sm:max-w-full max-h-56">
                                   {log.metadata
                                     ? JSON.stringify(log.metadata, null, 2)
                                     : "{}"}
@@ -475,7 +475,7 @@ export function AuditTrailView({
 
       {/* Pagination Bar */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between pt-2">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
           <p className="text-xs text-slate-500">
             Showing page <strong className="text-slate-900">{page}</strong> of{" "}
             <strong className="text-slate-900">{totalPages}</strong> ({total} total events)

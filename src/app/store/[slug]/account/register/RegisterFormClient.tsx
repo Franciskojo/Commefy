@@ -28,13 +28,13 @@ export function RegisterFormClient({
 
   return (
     <Card className="shadow-xl border-slate-200">
-      <CardHeader>
-        <CardTitle className="text-xl font-bold text-slate-900">Create an account</CardTitle>
+      <CardHeader className="p-4 sm:p-6">
+        <CardTitle className="text-lg sm:text-xl font-bold text-slate-900">Create an account</CardTitle>
         <CardDescription>
           Sign up to enjoy express checkout, order tracking, and exclusive updates on {storeName}
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="p-4 sm:p-6">
         {state?.error && (
           <div className="mb-4 p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs font-medium flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-rose-600 shrink-0" />
@@ -54,7 +54,8 @@ export function RegisterFormClient({
                 type="text"
                 required
                 placeholder="Alex Morgan"
-                className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
+                autoComplete="name"
+                className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
               />
             </div>
           </div>
@@ -69,7 +70,7 @@ export function RegisterFormClient({
                 required
                 placeholder="alex@example.com"
                 autoComplete="email"
-                className="w-full pl-10 pr-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
+                className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
               />
             </div>
           </div>
@@ -82,11 +83,11 @@ export function RegisterFormClient({
               placeholder="••••••••••••"
               autoComplete="new-password"
               leftIcon={<Lock className="w-4 h-4 text-slate-400" />}
-              className="w-full pl-10 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
+              className="w-full min-h-[44px] pl-10 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
             />
           </div>
 
-          <label className="flex items-start gap-2.5 pt-1 text-xs text-slate-600 cursor-pointer">
+          <label className="flex items-start gap-2.5 py-1 text-xs text-slate-600 cursor-pointer">
             <input
               type="checkbox"
               name="marketingOptIn"
@@ -101,14 +102,14 @@ export function RegisterFormClient({
             type="submit"
             disabled={isPending}
             style={{ backgroundColor: primaryColor }}
-            className="w-full text-white font-bold py-2.5 rounded-xl transition-all shadow-md mt-2"
+            className="w-full min-h-[46px] text-white font-bold py-2.5 rounded-xl transition-all shadow-md mt-2"
           >
             {isPending ? "Creating account..." : "Complete Registration"}
             <ArrowRight className="w-4 h-4 ml-1.5" />
           </Button>
         </form>
       </CardContent>
-      <CardFooter className="flex flex-col gap-2 border-t border-slate-100 pt-4 text-center">
+      <CardFooter className="p-4 sm:p-6 flex flex-col gap-2 border-t border-slate-100 pt-4 text-center">
         <p className="text-xs text-slate-500">
           Already registered?{" "}
           <Link

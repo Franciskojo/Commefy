@@ -90,7 +90,7 @@ export function AdminNav({ tenantSlug, tenantName, staffName, staffRole }: Admin
   return (
     <>
       {/* Mobile Top App Bar */}
-      <div className="lg:hidden sticky top-0 z-40 bg-slate-900 border-b border-slate-800 px-4 py-3 flex items-center justify-between text-white">
+      <div className="lg:hidden sticky top-0 z-40 h-14 bg-slate-900 border-b border-slate-800 px-4 flex items-center justify-between text-white">
         <Link href={`/admin/${tenantSlug}`} className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-sm shrink-0">
             <Store className="w-4 h-4 text-white" />
@@ -125,7 +125,7 @@ export function AdminNav({ tenantSlug, tenantName, staffName, staffRole }: Admin
 
       {/* Mobile Drawer Dropdown */}
       {mobileOpen && (
-        <div className="lg:hidden fixed inset-x-0 top-[57px] bottom-0 z-50 bg-slate-950/95 backdrop-blur-xl border-t border-slate-800 flex flex-col p-4 animate-in slide-in-from-top-2 duration-200">
+        <div className="lg:hidden fixed inset-x-0 top-14 bottom-0 z-50 bg-slate-950/95 backdrop-blur-xl border-t border-slate-800 flex flex-col p-4 pb-[max(1rem,env(safe-area-inset-bottom))] animate-in slide-in-from-top-2 duration-200">
           <div className="flex-1 overflow-y-auto">
             {renderNavLinks(() => setMobileOpen(false))}
           </div>

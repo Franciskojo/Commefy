@@ -25,7 +25,7 @@ export default async function CustomerLoginPage({
   const storeName = settings?.storeName || tenant.name;
 
   return (
-    <div className="max-w-md mx-auto py-12 px-4 sm:px-6">
+    <div className="max-w-md mx-auto py-6 sm:py-12 px-4 sm:px-6">
       <LoginFormClient slug={slug} storeName={storeName} primaryColor={primaryColor} />
     </div>
   );

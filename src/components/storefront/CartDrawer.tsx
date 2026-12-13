@@ -26,10 +26,10 @@ export function CartDrawer({
         onClick={closeCart}
       />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
-        <div className="w-screen max-w-md bg-white shadow-2xl flex flex-col">
+      <div className="fixed inset-y-0 right-0 max-w-full flex pl-6 sm:pl-10">
+        <div className="w-[calc(100vw-1.5rem)] max-w-md h-dvh bg-white shadow-2xl flex flex-col">
           {/* Header */}
-          <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+          <div className="p-4 sm:p-6 border-b border-slate-100 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <ShoppingBag className="w-5 h-5 text-indigo-600" />
               <h2 className="text-lg font-semibold text-slate-900">Your Cart ({totalCount})</h2>
@@ -43,7 +43,7 @@ export function CartDrawer({
           </div>
 
           {/* Cart items */}
-          <div className="flex-1 overflow-y-auto p-6 space-y-4">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
             {items.length === 0 ? (
               <div className="h-full flex flex-col items-center justify-center text-center text-slate-500 py-12">
                 <ShoppingBag className="w-12 h-12 text-slate-300 mb-3" />
@@ -79,14 +79,16 @@ export function CartDrawer({
                       <div className="flex items-center border border-slate-200 rounded-md">
                         <button
                           onClick={() => updateQuantity(item.variantId, item.quantity - 1)}
-                          className="px-2 py-0.5 text-slate-600 hover:bg-slate-100 text-sm font-medium"
+                          className="min-w-[34px] min-h-[34px] flex items-center justify-center text-slate-600 hover:bg-slate-100 text-sm font-medium"
+                          aria-label="Decrease quantity"
                         >
                           -
                         </button>
-                        <span className="px-2 text-xs font-semibold">{item.quantity}</span>
+                        <span className="px-2.5 text-xs font-semibold">{item.quantity}</span>
                         <button
                           onClick={() => updateQuantity(item.variantId, item.quantity + 1)}
-                          className="px-2 py-0.5 text-slate-600 hover:bg-slate-100 text-sm font-medium"
+                          className="min-w-[34px] min-h-[34px] flex items-center justify-center text-slate-600 hover:bg-slate-100 text-sm font-medium"
+                          aria-label="Increase quantity"
                         >
                           +
                         </button>
@@ -107,7 +109,7 @@ export function CartDrawer({
 
           {/* Footer with Checkout */}
           {items.length > 0 && (
-            <div className="p-6 border-t border-slate-100 bg-slate-50/50 space-y-4">
+            <div className="p-4 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] border-t border-slate-100 bg-slate-50/50 space-y-4">
               <div className="flex items-center justify-between">
                 <span className="text-sm text-slate-600">Subtotal</span>
                 <span className="text-lg font-bold text-slate-900">
