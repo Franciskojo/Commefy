@@ -6,7 +6,6 @@ import { platformCollection, rawTenantCollection } from "@/lib/db/collections";
 import type { CustomerDoc, PlatformRole, TenantRole, UserDoc } from "@/lib/db/types";
 import { Errors } from "@/lib/errors";
 import { hasTenantPermission, hasPlatformPermission, type Permission } from "./permissions";
-import { getEnv } from "@/lib/env";
 
 export interface StaffActor {
   type: "staff";
@@ -33,7 +32,9 @@ export async function getCurrentUser(): Promise<UserDoc | null> {
   if (!token) return null;
 
   const session = await validateSession(token);
-  if (!session || session.subject !== "user" || !session.userId) return null;
+  if (!session || session.subject !== "user" || !session.userId || session.mfaPending) {
+    return null;
+  }
 
   const usersCol = await platformCollection("users");
   const user = await usersCol.findOne({ _id: session.userId });
@@ -43,8 +44,22 @@ export async function getCurrentUser(): Promise<UserDoc | null> {
 }
 
 export async function requireUser(): Promise<UserDoc> {
-  const user = await getCurrentUser();
-  if (!user) {
+  const token = await getSessionCookie(USER_SESSION_COOKIE);
+  if (!token) {
+    throw Errors.unauthenticated("You must be logged in to access this resource");
+  }
+
+  const session = await validateSession(token);
+  if (!session || session.subject !== "user" || !session.userId) {
+    throw Errors.unauthenticated("You must be logged in to access this resource");
+  }
+  if (session.mfaPending) {
+    throw Errors.mfaRequired();
+  }
+
+  const usersCol = await platformCollection("users");
+  const user = await usersCol.findOne({ _id: session.userId });
+  if (!user || user.status === "disabled") {
     throw Errors.unauthenticated("You must be logged in to access this resource");
   }
   return user;
@@ -69,9 +84,8 @@ export async function requirePlatformStaff(requiredPermission?: Permission): Pro
     throw Errors.forbidden("Platform administrative privileges required");
   }
 
-  const env = getEnv();
-  // If MFA is enforced for platform users, ensure session is verified
-  if (env.requirePlatformMfa && session.mfaPending) {
+  // If session still requires 2FA verification, block access until verified
+  if (session.mfaPending) {
     throw Errors.mfaRequired();
   }
 

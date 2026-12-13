@@ -28,6 +28,9 @@ export default async function TenantAdminLayout({
     if (err?.code === "UNAUTHENTICATED") {
       redirect(`/auth/login?redirect=/admin/${tenantSlug}`);
     }
+    if (err?.code === "MFA_REQUIRED") {
+      redirect("/auth/mfa");
+    }
     // Access denied
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-100 p-6">

@@ -19,6 +19,7 @@ import {
   X,
   Store,
   ScrollText,
+  ShieldCheck,
 } from "lucide-react";
 
 interface AdminNavProps {
@@ -56,6 +57,7 @@ export function AdminNav({ tenantSlug, tenantName, staffName, staffRole }: Admin
     { href: `/admin/${tenantSlug}/domains`, label: "Custom Domain", icon: Globe },
     { href: `/admin/${tenantSlug}/billing`, label: "Subscription", icon: Sparkles },
     { href: `/admin/${tenantSlug}/audit`, label: "Audit Trail", icon: ScrollText },
+    { href: `/admin/${tenantSlug}/security`, label: "Security & MFA", icon: ShieldCheck },
   ];
 
   const renderNavLinks = (onNavigate?: () => void) => (

@@ -13,6 +13,7 @@ import {
   LogOut,
   Menu,
   X,
+  ShieldCheck,
 } from "lucide-react";
 
 interface PlatformNavProps {
@@ -43,6 +44,7 @@ export function PlatformNav({ actorName, actorRole }: PlatformNavProps) {
     { href: "/platform/tenants", label: "Tenant Registry", icon: Building2 },
     { href: "/platform/audit", label: "Security & Audit Logs", icon: FileText },
     { href: "/platform/flags", label: "Feature Flags", icon: Flag },
+    { href: "/platform/security", label: "Security & MFA", icon: ShieldCheck },
   ];
 
   const renderNavLinks = (onNavigate?: () => void) => (
