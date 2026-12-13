@@ -7,9 +7,8 @@ import Link from "next/link";
 import { swal } from "@/components/ui/sweet-alert";
 import { loginAction } from "./actions";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
-import { Lock, Mail, ArrowRight, ShieldCheck } from "lucide-react";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import { Lock, Mail, ArrowRight } from "lucide-react";
 
 function LoginFormInner() {
   const [state, formAction, isPending] = useActionState(loginAction, {});
@@ -39,17 +38,10 @@ function LoginFormInner() {
             <span className="text-2xl font-black text-white tracking-tight">Commefy</span>
           </Link>
           <h2 className="mt-4 text-xl font-bold text-white tracking-tight">Sign in to your account</h2>
-          <p className="mt-1 text-xs text-slate-400">Access merchant dashboard or platform operations</p>
         </div>
 
         <Card className="bg-slate-900/80 border-slate-800/80 backdrop-blur-xl shadow-2xl">
-          <CardHeader className="space-y-1">
-            <CardTitle className="text-lg text-white">Merchant Login</CardTitle>
-            <CardDescription className="text-slate-400">
-              Enter your registered staff or administrator credentials
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+          <CardContent className="pt-6">
             {state?.error && (
               <div className="mb-4 p-3.5 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-400 text-xs font-medium flex items-center gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0" />
@@ -114,10 +106,6 @@ function LoginFormInner() {
                 Launch your store
               </Link>
             </p>
-            <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Protected by Argon2id & cryptographic session rotation</span>
-            </div>
           </CardFooter>
         </Card>
       </div>

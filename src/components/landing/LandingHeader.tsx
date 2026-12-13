@@ -19,12 +19,7 @@ export function LandingHeader() {
             alt="Commefy"
             className="w-10 h-10 rounded-xl shadow-lg shadow-indigo-600/30 group-hover:scale-105 transition-transform"
           />
-          <div>
-            <span className="text-xl font-black text-white tracking-tight">Commefy</span>
-            <span className="text-[10px] block font-mono text-indigo-400 font-semibold tracking-wider uppercase">
-              Enterprise Multi-Tenant SaaS
-            </span>
-          </div>
+          <span className="text-xl font-black text-white tracking-tight">Commefy</span>
         </Link>
 
         {/* Desktop Navigation Links */}
