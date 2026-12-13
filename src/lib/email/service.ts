@@ -19,11 +19,40 @@ function escapeHtml(input: string): string {
     .replace(/"/g, "&quot;");
 }
 
-export function wrapBrandedEmailHtml(subject: string, textBody: string, brandName = "Commefy"): string {
+export interface EmailCtaButton {
+  label: string;
+  url: string;
+}
+
+export function wrapBrandedEmailHtml(
+  subject: string,
+  textBody: string,
+  brandName = "Commefy",
+  cta?: EmailCtaButton,
+): string {
   const paragraphs = textBody
     .split(/\n{2,}/)
-    .map((p) => `<p style="margin:0 0 16px;line-height:1.6;color:#334155;font-size:15px;">${escapeHtml(p).replace(/\n/g, "<br/>")}</p>`)
+    .map(
+      (p) =>
+        `<p style="margin:0 0 16px;line-height:1.6;color:#334155;font-size:15px;">${escapeHtml(p).replace(/\n/g, "<br/>")}</p>`,
+    )
     .join("");
+
+  const safeCtaUrl =
+    cta && /^https?:\/\//i.test(cta.url.trim()) ? cta.url.trim() : null;
+
+  const ctaBlock =
+    cta && safeCtaUrl
+      ? `<div style="margin:24px 0 20px;">
+          <a href="${escapeHtml(safeCtaUrl)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;background-color:#4f46e5;color:#ffffff;font-size:14px;font-weight:700;text-decoration:none;padding:12px 24px;border-radius:10px;">
+            ${escapeHtml(cta.label)}
+          </a>
+          <p style="margin:12px 0 0;font-size:12px;line-height:1.5;color:#64748b;word-break:break-all;">
+            Or copy and paste this link into your browser:<br/>
+            <a href="${escapeHtml(safeCtaUrl)}" style="color:#4f46e5;text-decoration:underline;">${escapeHtml(safeCtaUrl)}</a>
+          </p>
+        </div>`
+      : "";
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -36,6 +65,7 @@ export function wrapBrandedEmailHtml(subject: string, textBody: string, brandNam
     <div style="padding:28px;">
       <h2 style="margin:0 0 18px;font-size:18px;font-weight:700;color:#0f172a;">${escapeHtml(subject)}</h2>
       ${paragraphs}
+      ${ctaBlock}
     </div>
     <div style="padding:16px 28px;background:#f8fafc;border-top:1px solid #f1f5f9;font-size:12px;color:#64748b;text-align:center;">
       &copy; ${new Date().getFullYear()} ${escapeHtml(brandName)} &mdash; Sovereign Multi-Tenant Commerce
