@@ -385,6 +385,41 @@ export async function archiveProduct(params: {
   });
 }
 
+export async function restoreProduct(params: {
+  tenantId: ObjectId;
+  actorUserId: ObjectId;
+  productId: ObjectId;
+}): Promise<void> {
+  const db = await tenantDb(params.tenantId);
+  const existing = await db.products.findOne({ _id: params.productId });
+  if (!existing) {
+    throw Errors.notFound("Product not found");
+  }
+
+  if (existing.status === "active") {
+    return;
+  }
+
+  if (existing.status === "archived") {
+    await assertPlanLimit(params.tenantId, "products");
+  }
+
+  await db.products.updateOne(
+    { _id: existing._id },
+    { $set: { status: "active", updatedAt: new Date() } },
+  );
+
+  await recordAudit({
+    tenantId: params.tenantId,
+    category: "commerce",
+    action: "product.restored",
+    outcome: "success",
+    actor: { type: "user", id: params.actorUserId.toHexString() },
+    target: { type: "product", id: existing._id.toHexString() },
+    metadata: { name: existing.name },
+  });
+}
+
 export async function createCategory(params: {
   tenantId: ObjectId;
   name: string;

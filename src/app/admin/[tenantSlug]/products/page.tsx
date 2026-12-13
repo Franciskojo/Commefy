@@ -6,8 +6,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ProductShareActions } from "@/components/admin/ProductShareActions";
+import { SweetForm } from "@/components/ui/sweet-form";
+import { restoreProductAction } from "./[productId]/actions";
 import Link from "next/link";
-import { Plus, Package, ShoppingBag, Pencil, ExternalLink } from "lucide-react";
+import { Plus, Package, ShoppingBag, Pencil, ExternalLink, RotateCcw } from "lucide-react";
 
 export default async function TenantAdminProductsPage({
   params,
@@ -150,6 +152,29 @@ export default async function TenantAdminProductsPage({
                         </td>
                         <td className="px-6 py-4 text-right">
                           <div className="inline-flex items-center justify-end gap-2">
+                            {product.status === "archived" && (
+                              <SweetForm
+                                action={restoreProductAction}
+                                confirmTitle="Restore Product?"
+                                confirmText={`"${product.name}" will become active and visible on your storefront again.`}
+                                confirmButtonText="Restore Product"
+                                successTitle="Product Restored!"
+                                errorTitle="Could Not Restore Product"
+                              >
+                                <input type="hidden" name="tenantSlug" value={tenantSlug} />
+                                <input
+                                  type="hidden"
+                                  name="productId"
+                                  value={product._id.toHexString()}
+                                />
+                                <button
+                                  type="submit"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold transition-colors cursor-pointer"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" /> Restore
+                                </button>
+                              </SweetForm>
+                            )}
                             <Link
                               href={`/admin/${tenantSlug}/products/${product._id.toHexString()}`}
                               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-xs font-bold transition-colors"

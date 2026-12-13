@@ -4,6 +4,7 @@ import { releaseInventory } from "@/features/inventory/service";
 import { getEnv } from "@/lib/env";
 import { safeEqual } from "@/lib/security/crypto";
 import { logger } from "@/lib/logger";
+import { recordAudit } from "@/lib/audit";
 
 export async function GET(req: NextRequest) {
   const env = getEnv();
@@ -62,6 +63,16 @@ export async function GET(req: NextRequest) {
       } catch (err) {
         logger.error("Failed to release expired order reservation", { orderId: order._id, err });
       }
+    }
+
+    if (results.expiredReservationsCount > 0) {
+      await recordAudit({
+        category: "platform",
+        action: "cron.reservations_released",
+        outcome: "success",
+        actor: { type: "system" },
+        metadata: { count: results.expiredReservationsCount },
+      });
     }
 
     return NextResponse.json({ success: true, ...results });

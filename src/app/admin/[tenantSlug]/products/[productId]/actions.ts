@@ -4,7 +4,7 @@ import { ObjectId } from "mongodb";
 import { platformCollection } from "@/lib/db/collections";
 import { tenantDb } from "@/lib/db/scoped";
 import { requireTenantStaff } from "@/lib/auth/context";
-import { updateProduct, archiveProduct } from "@/features/products/service";
+import { updateProduct, archiveProduct, restoreProduct } from "@/features/products/service";
 import { parseMajorToMinor } from "@/lib/money";
 import { parseObjectId } from "@/lib/ids";
 import { toPublicError } from "@/lib/errors";
@@ -130,4 +130,36 @@ export async function archiveProductAction(formData: FormData) {
     text: "The product has been hidden from your public storefront.",
   });
   redirect(`/admin/${tenantSlug}/products`);
+}
+
+export async function restoreProductAction(formData: FormData) {
+  const tenantSlug = formData.get("tenantSlug") as string;
+  const productIdStr = formData.get("productId") as string;
+
+  const tenantsCol = await platformCollection("tenants");
+  const tenant = await tenantsCol.findOne({ slug: tenantSlug });
+  if (!tenant) return { error: "Tenant not found" };
+
+  try {
+    const staff = await requireTenantStaff(tenant._id, "product:update");
+    const productId = parseObjectId(productIdStr);
+
+    await restoreProduct({
+      tenantId: tenant._id,
+      actorUserId: staff.user._id,
+      productId,
+    });
+
+    revalidatePath(`/admin/${tenantSlug}/products`);
+    revalidatePath(`/admin/${tenantSlug}/products/${productIdStr}`);
+    revalidatePath(`/store/${tenantSlug}`);
+    revalidatePath(`/store/${tenantSlug}/products`);
+
+    return {
+      success: true,
+      message: "Product restored and published to your storefront.",
+    };
+  } catch (err) {
+    return { error: toPublicError(err).body.message };
+  }
 }
