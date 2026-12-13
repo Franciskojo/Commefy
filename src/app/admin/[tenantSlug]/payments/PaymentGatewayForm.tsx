@@ -3,6 +3,7 @@
 import React, { useActionState, useState, useEffect } from "react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { savePaymentConfigAction, connectPaystackSubaccountAction } from "./actions";
@@ -469,29 +470,32 @@ export function PaymentGatewayForm({
                   />
 
                   <div>
-                    <Input
-                      label={
-                        isPaystack
+                    <div className="w-full">
+                      <label htmlFor="secret-key" className="block text-sm font-medium text-slate-700 mb-1.5">
+                        {isPaystack
                           ? "Paystack Secret Key * (Encrypted with AES-256-GCM)"
-                          : "Secret Key * (Encrypted at rest)"
-                      }
-                      name="secretKey"
-                      type="password"
-                      placeholder={
-                        hasSecretConfigured
-                          ? "••••••••••••••••••••"
-                          : isPaystack
-                            ? mode === "live"
-                              ? "sk_live_..."
-                              : "sk_test_..."
-                            : "sk_test_... or sk_live_..."
-                      }
-                      helperText={
-                        hasSecretConfigured
+                          : "Secret Key * (Encrypted at rest)"}
+                      </label>
+                      <PasswordInput
+                        id="secret-key"
+                        name="secretKey"
+                        placeholder={
+                          hasSecretConfigured
+                            ? "••••••••••••••••••••"
+                            : isPaystack
+                              ? mode === "live"
+                                ? "sk_live_..."
+                                : "sk_test_..."
+                              : "sk_test_... or sk_live_..."
+                        }
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
+                      />
+                      <p className="mt-1 text-xs text-slate-500">
+                        {hasSecretConfigured
                           ? "Your store's secret key is stored encrypted. Leave blank to keep existing key, or paste a new key to rotate."
-                          : "Payments settle 100% directly into the Paystack account that owns this Secret Key."
-                      }
-                    />
+                          : "Payments settle 100% directly into the Paystack account that owns this Secret Key."}
+                      </p>
+                    </div>
                     {hasSecretConfigured && (
                       <div className="mt-1.5 flex items-center gap-2">
                         <Badge variant="success">Merchant Key Configured</Badge>
@@ -529,18 +533,21 @@ export function PaymentGatewayForm({
                       </p>
                     </div>
                   ) : (
-                    <div>
-                      <Input
-                        label="Webhook Signing Secret (Encrypted at rest)"
+                    <div className="w-full">
+                      <label htmlFor="webhook-secret" className="block text-sm font-medium text-slate-700 mb-1.5">
+                        Webhook Signing Secret (Encrypted at rest)
+                      </label>
+                      <PasswordInput
+                        id="webhook-secret"
                         name="webhookSecret"
-                        type="password"
                         placeholder={hasWebhookConfigured ? "••••••••••••••••••••" : "e.g. whsec_..."}
-                        helperText={
-                          hasWebhookConfigured
-                            ? "Webhook secret configured. Leave blank to keep existing secret."
-                            : "Required to cryptographically verify incoming asynchronous payment notifications."
-                        }
+                        className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
                       />
+                      <p className="mt-1 text-xs text-slate-500">
+                        {hasWebhookConfigured
+                          ? "Webhook secret configured. Leave blank to keep existing secret."
+                          : "Required to cryptographically verify incoming asynchronous payment notifications."}
+                      </p>
                     </div>
                   )}
                 </CardContent>

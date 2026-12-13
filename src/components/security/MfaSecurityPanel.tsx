@@ -4,6 +4,7 @@ import React, { useState, useTransition } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PasswordInput } from "@/components/ui/password-input";
 import { swal } from "@/components/ui/sweet-alert";
 import type { MfaStatusSummary } from "@/features/auth/mfa";
 import {
@@ -425,17 +426,14 @@ export function MfaSecurityPanel({
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Current Password *
                   </label>
-                  <div className="relative">
-                    <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="password"
-                      required
-                      value={regenPassword}
-                      onChange={(e) => setRegenPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-                    />
-                  </div>
+                  <PasswordInput
+                    required
+                    value={regenPassword}
+                    onChange={(e) => setRegenPassword(e.target.value)}
+                    placeholder="••••••••"
+                    leftIcon={<Lock className="w-3.5 h-3.5 text-slate-400" />}
+                    className="w-full rounded-lg border border-slate-300 bg-white pl-10 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                  />
                 </div>
 
                 <div>
@@ -479,17 +477,14 @@ export function MfaSecurityPanel({
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Current Password *
                   </label>
-                  <div className="relative">
-                    <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="password"
-                      required
-                      value={disablePassword}
-                      onChange={(e) => setDisablePassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
-                    />
-                  </div>
+                  <PasswordInput
+                    required
+                    value={disablePassword}
+                    onChange={(e) => setDisablePassword(e.target.value)}
+                    placeholder="••••••••"
+                    leftIcon={<Lock className="w-3.5 h-3.5 text-slate-400" />}
+                    className="w-full rounded-lg border border-slate-300 bg-white pl-10 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  />
                 </div>
 
                 <div>

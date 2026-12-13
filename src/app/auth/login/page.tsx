@@ -8,6 +8,7 @@ import { swal } from "@/components/ui/sweet-alert";
 import { loginAction } from "./actions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Lock, Mail, ArrowRight } from "lucide-react";
 
 function LoginFormInner() {
@@ -76,17 +77,15 @@ function LoginFormInner() {
                     Forgot password?
                   </Link>
                 </div>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    name="password"
-                    type="password"
-                    required
-                    placeholder="••••••••••••"
-                    autoComplete="current-password"
-                    className="w-full pl-10 pr-3.5 py-2.5 bg-slate-950/60 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
-                  />
-                </div>
+                <PasswordInput
+                  name="password"
+                  required
+                  placeholder="••••••••••••"
+                  autoComplete="current-password"
+                  leftIcon={<Lock className="w-4 h-4 text-slate-500" />}
+                  toggleClassName="text-slate-400 hover:text-slate-200"
+                  className="w-full pl-10 py-2.5 bg-slate-950/60 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition-all"
+                />
               </div>
 
               <Button

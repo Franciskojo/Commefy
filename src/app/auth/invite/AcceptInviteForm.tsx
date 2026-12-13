@@ -15,6 +15,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { ArrowRight, ArrowLeft, Lock, Mail, Store, User, ShieldCheck } from "lucide-react";
 import { swal } from "@/components/ui/sweet-alert";
+import { PasswordInput } from "@/components/ui/password-input";
 
 export interface AcceptInviteFormProps {
   token: string;
@@ -147,18 +148,16 @@ export function AcceptInviteForm({
                 <label className="text-xs font-semibold text-slate-300">
                   {hasExistingAccount ? "Current Password *" : "Create Password * (min 8 chars)"}
                 </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    name="password"
-                    type="password"
-                    required
-                    minLength={hasExistingAccount ? 1 : 8}
-                    placeholder="••••••••••••"
-                    autoComplete={hasExistingAccount ? "current-password" : "new-password"}
-                    className="w-full pl-10 pr-3.5 py-2.5 bg-slate-950/60 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
-                  />
-                </div>
+                <PasswordInput
+                  name="password"
+                  required
+                  minLength={hasExistingAccount ? 1 : 8}
+                  placeholder="••••••••••••"
+                  autoComplete={hasExistingAccount ? "current-password" : "new-password"}
+                  leftIcon={<Lock className="w-4 h-4 text-slate-500" />}
+                  toggleClassName="text-slate-400 hover:text-slate-200"
+                  className="w-full pl-10 py-2.5 bg-slate-950/60 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
+                />
                 {hasExistingAccount && (
                   <div className="text-right">
                     <Link
@@ -176,18 +175,16 @@ export function AcceptInviteForm({
                   <label className="text-xs font-semibold text-slate-300">
                     Confirm Password *
                   </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      name="confirmPassword"
-                      type="password"
-                      required
-                      minLength={8}
-                      placeholder="••••••••••••"
-                      autoComplete="new-password"
-                      className="w-full pl-10 pr-3.5 py-2.5 bg-slate-950/60 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
-                    />
-                  </div>
+                  <PasswordInput
+                    name="confirmPassword"
+                    required
+                    minLength={8}
+                    placeholder="••••••••••••"
+                    autoComplete="new-password"
+                    leftIcon={<Lock className="w-4 h-4 text-slate-500" />}
+                    toggleClassName="text-slate-400 hover:text-slate-200"
+                    className="w-full pl-10 py-2.5 bg-slate-950/60 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
+                  />
                 </div>
               )}
 

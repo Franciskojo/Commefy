@@ -6,6 +6,7 @@ import { registerAction } from "./actions";
 import { swal } from "@/components/ui/sweet-alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Store, User, Mail, Lock, Sparkles } from "lucide-react";
 
 export default function RegisterPage() {
@@ -136,17 +137,15 @@ export default function RegisterPage() {
 
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-300">Password * (min 8 chars)</label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    name="password"
-                    type="password"
-                    required
-                    placeholder="••••••••••••"
-                    autoComplete="new-password"
-                    className="w-full pl-10 pr-3.5 py-2.5 bg-slate-950/60 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
-                  />
-                </div>
+                <PasswordInput
+                  name="password"
+                  required
+                  placeholder="••••••••••••"
+                  autoComplete="new-password"
+                  leftIcon={<Lock className="w-4 h-4 text-slate-500" />}
+                  toggleClassName="text-slate-400 hover:text-slate-200"
+                  className="w-full pl-10 py-2.5 bg-slate-950/60 border border-slate-700/80 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
+                />
               </div>
 
               <div className="pt-2">
