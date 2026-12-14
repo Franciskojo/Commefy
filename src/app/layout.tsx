@@ -29,9 +29,10 @@ export const metadata: Metadata = {
     "Enterprise sovereign multi-tenant e-commerce platform with strict tenant isolation, server-authoritative checkout quotes, atomic inventory locking, and unified payment rails.",
   icons: {
     icon: [
-      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/favicon.svg", type: "image/svg+xml" },
       { url: "/favicon.ico", sizes: "any" },
     ],
+    shortcut: "/favicon.ico",
     apple: "/commefy-icon.svg",
   },
 };
