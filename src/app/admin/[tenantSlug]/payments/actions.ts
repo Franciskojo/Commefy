@@ -9,6 +9,7 @@ import {
   resolvePaystackBankAccount,
   createOrUpdatePaystackSubaccount,
   listPaystackBanks,
+  normalizePaystackAccountNumber,
   type PaystackCountry,
 } from "@/lib/payments/paystack";
 import { recordAudit } from "@/lib/audit";
@@ -44,7 +45,10 @@ export async function connectPaystackSubaccountAction(
 
     const country = ((formData.get("country") as string) || "ghana").toLowerCase() as PaystackCountry;
     const bankCode = ((formData.get("bankCode") as string) || "").trim();
-    const rawAccountNumber = ((formData.get("accountNumber") as string) || "").replace(/\D/g, "");
+    const rawAccountNumber = normalizePaystackAccountNumber(
+      (formData.get("accountNumber") as string) || "",
+      bankCode,
+    );
 
     if (!bankCode) {
       throw Errors.validation("Please select your bank or mobile money provider.");

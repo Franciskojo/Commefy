@@ -112,7 +112,7 @@ export function PaymentGatewayForm({
 
   useEffect(() => {
     const clean = accountNumber.replace(/\D/g, "");
-    if (clean.length < 10 || !bankCode || !subaccountEnabledOnPlatform) {
+    if (clean.length < 9 || !bankCode || !subaccountEnabledOnPlatform) {
       setResolvedName(null);
       setResolveError(null);
       return;
@@ -363,7 +363,22 @@ export function PaymentGatewayForm({
               )}
 
               {resolveError && !resolving && (
-                <p className="text-xs font-medium text-rose-600">{resolveError}</p>
+                country === "nigeria" ? (
+                  <p className="text-xs font-medium text-rose-600">{resolveError}</p>
+                ) : (
+                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-1">
+                    <p className="font-semibold">
+                      Live name preview unavailable for this provider ({resolveError})
+                    </p>
+                    <p className="text-amber-800">
+                      Telecel Cash (Vodafone), AT Money, and some Ghana/Kenya providers do not
+                      always support instant name preview. Make sure you entered an active 10-digit
+                      local wallet number (e.g. <code>020xxxxxxx</code> / <code>050xxxxxxx</code>),
+                      then click <strong>Verify &amp; Connect Bank Account</strong> to register it
+                      directly with Paystack.
+                    </p>
+                  </div>
+                )
               )}
 
               <div className="pt-2 flex justify-end">

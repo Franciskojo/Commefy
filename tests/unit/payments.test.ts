@@ -4,6 +4,7 @@ import {
   PaystackPaymentProvider,
   resolvePaystackBankAccount,
   createOrUpdatePaystackSubaccount,
+  normalizePaystackAccountNumber,
 } from "@/lib/payments/paystack";
 import { StripePaymentProvider } from "@/lib/payments/stripe";
 import { hmacHex } from "@/lib/security/crypto";
@@ -240,5 +241,14 @@ describe("Payment Providers and Webhook Signature Verification", () => {
     const oldSig = hmacHex("sha256", secret, oldPayload);
     const oldHeader = `t=${oldSec},v1=${oldSig}`;
     expect(stripe.verifyWebhookSignature(body, oldHeader, secret)).toBe(false);
+  });
+
+  it("normalizes Ghana MoMo international and 9-digit numbers without altering bank account numbers", () => {
+    expect(normalizePaystackAccountNumber("+233 20 123 4567", "VOD")).toBe("0201234567");
+    expect(normalizePaystackAccountNumber("233241234567", "MTN")).toBe("0241234567");
+    expect(normalizePaystackAccountNumber("501234567", "VOD")).toBe("0501234567");
+    expect(normalizePaystackAccountNumber("0271234567", "ATL")).toBe("0271234567");
+    // Commercial Ghana bank account starting with 233 must not be rewritten
+    expect(normalizePaystackAccountNumber("2331000456789", "GH040100")).toBe("2331000456789");
   });
 });

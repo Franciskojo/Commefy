@@ -127,6 +127,26 @@ export function getFallbackBanks(country: PaystackCountry): PaystackBankOption[]
   }
 }
 
+const GHANA_MOMO_CODES = new Set(["MTN", "VOD", "ATL", "TGO", "ALT"]);
+
+/**
+ * Normalizes bank account / Mobile Money numbers before calling Paystack.
+ * Converts Ghana international format (`233201234567`) or 9-digit local (`201234567`)
+ * into Paystack's expected 10-digit local format (`0201234567`) strictly for MoMo codes.
+ */
+export function normalizePaystackAccountNumber(accountNumber: string, bankCode: string): string {
+  const digits = accountNumber.replace(/\D/g, "");
+  if (GHANA_MOMO_CODES.has(bankCode.trim().toUpperCase())) {
+    if (digits.length === 12 && digits.startsWith("233")) {
+      return `0${digits.slice(3)}`;
+    }
+    if (digits.length === 9 && !digits.startsWith("0")) {
+      return `0${digits}`;
+    }
+  }
+  return digits;
+}
+
 export class PaystackPaymentProvider implements PaymentProvider {
   readonly name = "paystack";
 
@@ -333,6 +353,27 @@ export async function verifyPaystackSecretKey(secretKey: string): Promise<{ vali
   }
 }
 
+async function fetchPaystackBankList(
+  secretKey: string,
+  url: string,
+): Promise<Array<{ name: string; code: string; active?: boolean; type?: string }>> {
+  try {
+    const res = await fetch(url, {
+      headers: { Authorization: `Bearer ${secretKey}` },
+      next: { revalidate: 3600 },
+    });
+    const json = (await res.json().catch(() => null)) as PaystackApiEnvelope<
+      Array<{ name: string; code: string; active?: boolean; type?: string }>
+    > | null;
+    if (!res.ok || !json?.status || !Array.isArray(json.data)) {
+      return [];
+    }
+    return json.data;
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Fetches supported settlement banks (and Mobile Money providers for Ghana/Kenya) from Paystack,
  * falling back gracefully to built-in country bank lists if offline or unconfigured.
@@ -343,28 +384,42 @@ export async function listPaystackBanks(
 ): Promise<PaystackBankOption[]> {
   if (!secretKey) return getFallbackBanks(country);
   try {
-    const res = await fetch(
-      `${BASE_URL}/bank?country=${encodeURIComponent(country)}&use_cursor=false&perPage=100`,
-      {
-        headers: { Authorization: `Bearer ${secretKey}` },
-        next: { revalidate: 3600 },
-      },
-    );
-    const json = (await res.json().catch(() => null)) as PaystackApiEnvelope<
-      Array<{ name: string; code: string; active?: boolean; type?: string }>
-    > | null;
+    const baseBankUrl = `${BASE_URL}/bank?country=${encodeURIComponent(country)}&use_cursor=false&perPage=100`;
+    const needsMobileMoneyFetch = country === "ghana" || country === "kenya";
 
-    if (!res.ok || !json?.status || !Array.isArray(json.data) || json.data.length === 0) {
+    const [standardBanks, momoBanks] = await Promise.all([
+      fetchPaystackBankList(secretKey, baseBankUrl),
+      needsMobileMoneyFetch
+        ? fetchPaystackBankList(
+            secretKey,
+            `${BASE_URL}/bank?country=${encodeURIComponent(country)}&type=mobile_money&use_cursor=false&perPage=100`,
+          )
+        : Promise.resolve([]),
+    ]);
+
+    const merged = [
+      ...momoBanks.map((b) => ({ ...b, type: b.type || "mobile_money" })),
+      ...standardBanks,
+    ];
+
+    if (merged.length === 0) {
       return getFallbackBanks(country);
     }
 
     const seen = new Set<string>();
     const banks: PaystackBankOption[] = [];
-    for (const b of json.data) {
-      if (b.active === false || !b.code || seen.has(b.code)) continue;
-      seen.add(b.code);
+    for (const b of merged) {
+      if (b.active === false || !b.code) continue;
+      const key = b.code.trim().toUpperCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
       banks.push({ name: b.name, code: b.code, country, type: b.type });
     }
+
+    if (banks.length === 0) {
+      return getFallbackBanks(country);
+    }
+
     return banks.sort((a, b) => {
       // Put Mobile Money at the top for Ghana/Kenya convenience
       const aMomo = a.type === "mobile_money" ? 0 : 1;
@@ -385,7 +440,7 @@ export async function resolvePaystackBankAccount(
   accountNumber: string,
   bankCode: string,
 ): Promise<{ accountName: string; accountNumber: string }> {
-  const cleanAccount = accountNumber.replace(/\D/g, "");
+  const cleanAccount = normalizePaystackAccountNumber(accountNumber, bankCode);
   if (cleanAccount.length < 9 || cleanAccount.length > 16) {
     throw Errors.validation("Account or Mobile Money number must be between 9 and 16 digits.");
   }
@@ -439,7 +494,7 @@ export async function createOrUpdatePaystackSubaccount(
   accountName: string;
   bankName?: string;
 }> {
-  const cleanAccount = params.accountNumber.replace(/\D/g, "");
+  const cleanAccount = normalizePaystackAccountNumber(params.accountNumber, params.bankCode);
   const isUpdate = Boolean(params.existingSubaccountCode);
   const url = isUpdate
     ? `${BASE_URL}/subaccount/${encodeURIComponent(params.existingSubaccountCode!)}`
