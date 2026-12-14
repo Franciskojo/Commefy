@@ -18,10 +18,13 @@ export function classifyHost(rawHost: string): HostClassification {
   const rootDomain = env.PLATFORM_ROOT_DOMAIN.toLowerCase().trim();
   const hostNoPort = host.split(":")[0];
   const rootNoPort = rootDomain.split(":")[0];
+  const rootApex = rootNoPort.replace(/^www\./, "");
 
   if (
     host === rootDomain ||
     hostNoPort === rootNoPort ||
+    hostNoPort === rootApex ||
+    hostNoPort === `www.${rootApex}` ||
     hostNoPort === "localhost" ||
     hostNoPort === "127.0.0.1" ||
     hostNoPort.endsWith(".vercel.app")
@@ -30,8 +33,8 @@ export function classifyHost(rawHost: string): HostClassification {
   }
 
   // Check if it's a subdomain of PLATFORM_ROOT_DOMAIN
-  if (hostNoPort.endsWith(`.${rootNoPort}`)) {
-    const subdomain = hostNoPort.slice(0, hostNoPort.length - rootNoPort.length - 1);
+  if (hostNoPort.endsWith(`.${rootApex}`)) {
+    const subdomain = hostNoPort.slice(0, hostNoPort.length - rootApex.length - 1);
     if (subdomain && !subdomain.includes(".")) {
       return { type: "subdomain", host, subdomain };
     }

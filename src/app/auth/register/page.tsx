@@ -82,7 +82,7 @@ export default function RegisterPage() {
                     className="min-w-0 w-full flex-1 min-h-[44px] px-3.5 py-2.5 bg-transparent text-sm text-white placeholder-slate-500 focus:outline-none"
                   />
                   <span className="shrink-0 whitespace-nowrap px-2.5 sm:px-3.5 py-2.5 bg-slate-800/80 text-[11px] sm:text-xs text-slate-400 font-mono flex items-center">
-                    .commefy.com
+                    .commefy.store
                   </span>
                 </div>
               </div>

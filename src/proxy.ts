@@ -1,9 +1,19 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+function normalizeHost(raw: string): string {
+  const cleaned = raw
+    .trim()
+    .replace(/^["']+|["']+$/g, "")
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/.*$/, "")
+    .toLowerCase();
+  return cleaned.split(":")[0] || "";
+}
+
 export function proxy(request: NextRequest) {
   const url = request.nextUrl.clone();
   const host = request.headers.get("host") || "";
-  
+
   // Resolve platform root domain (fall back to Vercel auto-injected URLs or localhost)
   const vercelUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL;
   const rootDomain = process.env.PLATFORM_ROOT_DOMAIN || vercelUrl || "localhost:3000";
@@ -21,12 +31,15 @@ export function proxy(request: NextRequest) {
   requestHeaders.delete("x-sf-platform-role");
   requestHeaders.delete("x-sf-tenant-role");
 
-  const hostNoPort = host.split(":")[0].toLowerCase();
-  const rootNoPort = rootDomain.split(":")[0].toLowerCase();
+  const hostNoPort = normalizeHost(host);
+  const rootNoPort = normalizeHost(rootDomain);
+  const rootApex = rootNoPort.replace(/^www\./, "");
 
   // Any vercel.app domain (production or preview deployments) or localhost is the platform root
   const isRootPlatformHost =
     hostNoPort === rootNoPort ||
+    hostNoPort === rootApex ||
+    hostNoPort === `www.${rootApex}` ||
     hostNoPort === "localhost" ||
     hostNoPort === "127.0.0.1" ||
     hostNoPort.endsWith(".vercel.app");
@@ -45,8 +58,8 @@ export function proxy(request: NextRequest) {
 
   // Only rewrite if it's NOT a reserved path and NOT the root platform domain
   if (!isReservedPath && !isRootPlatformHost) {
-    if (hostNoPort.endsWith(`.${rootNoPort}`)) {
-      const subdomain = hostNoPort.slice(0, hostNoPort.length - rootNoPort.length - 1);
+    if (hostNoPort.endsWith(`.${rootApex}`)) {
+      const subdomain = hostNoPort.slice(0, hostNoPort.length - rootApex.length - 1);
       if (subdomain && !subdomain.includes(".")) {
         // Rewrite subdomain to /store/[subdomain]/...
         url.pathname = `/store/${subdomain}${url.pathname === "/" ? "" : url.pathname}`;

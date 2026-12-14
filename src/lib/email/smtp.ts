@@ -51,7 +51,7 @@ export function buildMimeMessage(params: {
 }): { messageId: string; mime: string } {
   const cleanFrom = sanitizeEmailAddress(params.fromEmail);
   const cleanTo = sanitizeEmailAddress(params.to);
-  const domain = cleanFrom.split("@")[1] || "commefy.com";
+  const domain = cleanFrom.split("@")[1] || "commefy.store";
   const messageId = `<${randomUUID()}@${domain}>`;
   const boundary = `commefy_${randomUUID().replace(/-/g, "")}`;
 

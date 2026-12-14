@@ -14,6 +14,7 @@ describe("Host Classification and Tenant Routing", () => {
 
   it("classifies root domain as platform", () => {
     expect(classifyHost("storeforge.test").type).toBe("platform");
+    expect(classifyHost("www.storeforge.test").type).toBe("platform");
     expect(classifyHost("localhost").type).toBe("platform");
   });
 
