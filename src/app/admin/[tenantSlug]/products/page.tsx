@@ -1,5 +1,5 @@
 import React from "react";
-import { platformCollection } from "@/lib/db/collections";
+import { getTenantBySlug } from "@/lib/tenant/resolve";
 import { tenantDb } from "@/lib/db/scoped";
 import { formatMoney } from "@/lib/money";
 import { Card, CardContent } from "@/components/ui/card";
@@ -17,8 +17,7 @@ export default async function TenantAdminProductsPage({
   params: Promise<{ tenantSlug: string }>;
 }) {
   const { tenantSlug } = await params;
-  const tenantsCol = await platformCollection("tenants");
-  const tenant = await tenantsCol.findOne({ slug: tenantSlug });
+  const tenant = await getTenantBySlug(tenantSlug);
   if (!tenant) return null;
 
   const db = await tenantDb(tenant._id);

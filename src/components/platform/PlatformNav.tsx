@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { swal } from "@/components/ui/sweet-alert";
@@ -14,6 +14,7 @@ import {
   Menu,
   X,
   ShieldCheck,
+  Loader2,
 } from "lucide-react";
 
 interface PlatformNavProps {
@@ -23,7 +24,12 @@ interface PlatformNavProps {
 
 export function PlatformNav({ actorName, actorRole }: PlatformNavProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
   const pathname = usePathname();
+
+  useEffect(() => {
+    setPendingHref(null);
+  }, [pathname]);
 
   const handleLogoutSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -51,15 +57,20 @@ export function PlatformNav({ actorName, actorRole }: PlatformNavProps) {
     <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
       {navLinks.map((link) => {
         const Icon = link.icon;
-        const isActive = link.exact
+        const isCurrent = link.exact
           ? pathname === link.href
           : pathname.startsWith(link.href);
+        const isLoading = pendingHref === link.href && !isCurrent;
+        const isActive = pendingHref ? isLoading : isCurrent;
 
         return (
           <Link
             key={link.href}
             href={link.href}
-            onClick={onNavigate}
+            onClick={() => {
+              if (!isCurrent) setPendingHref(link.href);
+              onNavigate?.();
+            }}
             className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
               isActive
                 ? "bg-indigo-600 text-white shadow-sm shadow-indigo-600/30"
@@ -67,7 +78,8 @@ export function PlatformNav({ actorName, actorRole }: PlatformNavProps) {
             }`}
           >
             <Icon className={`w-4 h-4 ${isActive ? "text-white" : "text-slate-400"}`} />
-            <span>{link.label}</span>
+            <span className="flex-1 truncate">{link.label}</span>
+            {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-white/90 shrink-0" />}
           </Link>
         );
       })}

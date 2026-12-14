@@ -1,11 +1,17 @@
 import "server-only";
-import { type ObjectId } from "mongodb";
+import * as React from "react";
+import { ObjectId } from "mongodb";
 import { getSessionCookie, USER_SESSION_COOKIE, getCustomerCookieName } from "./cookies";
 import { validateSession } from "./session";
 import { platformCollection, rawTenantCollection } from "@/lib/db/collections";
-import type { CustomerDoc, PlatformRole, TenantRole, UserDoc } from "@/lib/db/types";
+import type { CustomerDoc, MembershipDoc, PlatformRole, SessionDoc, TenantRole, UserDoc } from "@/lib/db/types";
 import { Errors } from "@/lib/errors";
 import { hasTenantPermission, hasPlatformPermission, type Permission } from "./permissions";
+
+const perRequestCache =
+  typeof React.cache === "function"
+    ? React.cache
+    : <T extends (...args: never[]) => unknown>(fn: T): T => fn;
 
 export interface StaffActor {
   type: "staff";
@@ -27,59 +33,57 @@ export interface CustomerActor {
   tenantId: ObjectId;
 }
 
+const getSessionAndUserCached = perRequestCache(
+  async (): Promise<{ session: SessionDoc; user: UserDoc } | null> => {
+    const token = await getSessionCookie(USER_SESSION_COOKIE);
+    if (!token) return null;
+
+    const session = await validateSession(token);
+    if (!session || session.subject !== "user" || !session.userId) return null;
+
+    const usersCol = await platformCollection("users");
+    const user = await usersCol.findOne({ _id: session.userId });
+    if (!user || user.status === "disabled") return null;
+
+    return { session, user };
+  },
+);
+
+const getActiveMembershipCached = perRequestCache(
+  async (tenantIdHex: string, userIdHex: string): Promise<MembershipDoc | null> => {
+    const membershipsCol = await rawTenantCollection("memberships");
+    return membershipsCol.findOne({
+      tenantId: new ObjectId(tenantIdHex),
+      userId: new ObjectId(userIdHex),
+      status: "active",
+    });
+  },
+);
+
 export async function getCurrentUser(): Promise<UserDoc | null> {
-  const token = await getSessionCookie(USER_SESSION_COOKIE);
-  if (!token) return null;
-
-  const session = await validateSession(token);
-  if (!session || session.subject !== "user" || !session.userId || session.mfaPending) {
-    return null;
-  }
-
-  const usersCol = await platformCollection("users");
-  const user = await usersCol.findOne({ _id: session.userId });
-  if (!user || user.status === "disabled") return null;
-
-  return user;
+  const ctx = await getSessionAndUserCached();
+  if (!ctx || ctx.session.mfaPending) return null;
+  return ctx.user;
 }
 
 export async function requireUser(): Promise<UserDoc> {
-  const token = await getSessionCookie(USER_SESSION_COOKIE);
-  if (!token) {
+  const ctx = await getSessionAndUserCached();
+  if (!ctx) {
     throw Errors.unauthenticated("You must be logged in to access this resource");
   }
-
-  const session = await validateSession(token);
-  if (!session || session.subject !== "user" || !session.userId) {
-    throw Errors.unauthenticated("You must be logged in to access this resource");
-  }
-  if (session.mfaPending) {
+  if (ctx.session.mfaPending) {
     throw Errors.mfaRequired();
   }
-
-  const usersCol = await platformCollection("users");
-  const user = await usersCol.findOne({ _id: session.userId });
-  if (!user || user.status === "disabled") {
-    throw Errors.unauthenticated("You must be logged in to access this resource");
-  }
-  return user;
+  return ctx.user;
 }
 
 export async function requirePlatformStaff(requiredPermission?: Permission): Promise<PlatformActor> {
-  const token = await getSessionCookie(USER_SESSION_COOKIE);
-  if (!token) throw Errors.unauthenticated("Platform administrator login required");
-
-  const session = await validateSession(token);
-  if (!session || session.subject !== "user" || !session.userId) {
-    throw Errors.unauthenticated("Valid platform session required");
+  const ctx = await getSessionAndUserCached();
+  if (!ctx) {
+    throw Errors.unauthenticated("Platform administrator login required");
   }
 
-  const usersCol = await platformCollection("users");
-  const user = await usersCol.findOne({ _id: session.userId });
-  if (!user || user.status === "disabled") {
-    throw Errors.unauthenticated("Account disabled or not found");
-  }
-
+  const { session, user } = ctx;
   if (!user.platformRole) {
     throw Errors.forbidden("Platform administrative privileges required");
   }
@@ -106,12 +110,10 @@ export async function requireTenantStaff(
 ): Promise<StaffActor> {
   const user = await requireUser();
 
-  const membershipsCol = await rawTenantCollection("memberships");
-  const membership = await membershipsCol.findOne({
-    tenantId,
-    userId: user._id,
-    status: "active",
-  });
+  const membership = await getActiveMembershipCached(
+    tenantId.toHexString(),
+    user._id.toHexString(),
+  );
 
   if (!membership) {
     throw Errors.forbidden("You are not an authorized staff member for this store");

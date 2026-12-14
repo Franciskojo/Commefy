@@ -1,6 +1,6 @@
 import React from "react";
 import { redirect } from "next/navigation";
-import { platformCollection } from "@/lib/db/collections";
+import { getTenantBySlug } from "@/lib/tenant/resolve";
 import { tenantDb } from "@/lib/db/scoped";
 import { requireTenantStaff } from "@/lib/auth/context";
 import { AdminForbiddenCard } from "@/components/admin/AdminForbiddenCard";
@@ -17,8 +17,7 @@ export default async function TenantAdminSettingsPage({
   params: Promise<{ tenantSlug: string }>;
 }) {
   const { tenantSlug } = await params;
-  const tenantsCol = await platformCollection("tenants");
-  const tenant = await tenantsCol.findOne({ slug: tenantSlug });
+  const tenant = await getTenantBySlug(tenantSlug);
   if (!tenant) return null;
 
   try {

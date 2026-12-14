@@ -1,9 +1,15 @@
 import "server-only";
+import * as React from "react";
 import { headers } from "next/headers";
 import { getEnv } from "@/lib/env";
 import { platformCollection } from "@/lib/db/collections";
 import type { TenantDoc } from "@/lib/db/types";
 import { Errors } from "@/lib/errors";
+
+const perRequestCache =
+  typeof React.cache === "function"
+    ? React.cache
+    : <T extends (...args: never[]) => unknown>(fn: T): T => fn;
 
 export interface HostClassification {
   type: "platform" | "subdomain" | "custom_domain";
@@ -54,10 +60,34 @@ const TTL_MS = 60_000;
 export function invalidateTenantCache(key?: string): void {
   if (key) {
     cache.delete(key);
+    cache.delete(`slug:${key.toLowerCase()}`);
   } else {
     cache.clear();
   }
 }
+
+/**
+ * Deduplicated per-request + short-TTL cached lookup of a tenant by slug.
+ * Prevents repeated MongoDB round-trips across layout + page Server Components.
+ */
+export const getTenantBySlug = perRequestCache(
+  async (slug: string): Promise<TenantDoc | null> => {
+    const normSlug = slug.toLowerCase().trim();
+    if (!normSlug) return null;
+
+    const cacheKey = `slug:${normSlug}`;
+    const now = Date.now();
+    const cached = cache.get(cacheKey);
+    if (cached && now - cached.cachedAt < 30_000) {
+      return cached.tenant;
+    }
+
+    const tenantsCol = await platformCollection("tenants");
+    const tenant = await tenantsCol.findOne({ slug: normSlug });
+    cache.set(cacheKey, { tenant, cachedAt: now });
+    return tenant;
+  },
+);
 
 /**
  * Resolves the tenant for the incoming storefront request.

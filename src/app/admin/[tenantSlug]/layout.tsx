@@ -1,6 +1,6 @@
 import React from "react";
 import { notFound, redirect } from "next/navigation";
-import { platformCollection } from "@/lib/db/collections";
+import { getTenantBySlug } from "@/lib/tenant/resolve";
 import { requireTenantStaff } from "@/lib/auth/context";
 import { AdminNav } from "@/components/admin/AdminNav";
 import Link from "next/link";
@@ -16,8 +16,7 @@ export default async function TenantAdminLayout({
 }) {
   const { tenantSlug } = await params;
 
-  const tenantsCol = await platformCollection("tenants");
-  const tenant = await tenantsCol.findOne({ slug: tenantSlug });
+  const tenant = await getTenantBySlug(tenantSlug);
   if (!tenant) notFound();
 
   // Enforce server-side staff authorization

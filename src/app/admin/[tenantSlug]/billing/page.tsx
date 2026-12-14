@@ -1,6 +1,7 @@
 import React from "react";
 import { redirect } from "next/navigation";
 import { platformCollection } from "@/lib/db/collections";
+import { getTenantBySlug } from "@/lib/tenant/resolve";
 import { tenantDb } from "@/lib/db/scoped";
 import {
   getTenantSubscription,
@@ -35,8 +36,7 @@ export default async function TenantAdminBillingPage({
 }) {
   const { tenantSlug } = await params;
   const query = await searchParams;
-  const tenantsCol = await platformCollection("tenants");
-  const tenant = await tenantsCol.findOne({ slug: tenantSlug });
+  const tenant = await getTenantBySlug(tenantSlug);
   if (!tenant) return null;
 
   try {

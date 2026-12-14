@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { platformCollection } from "@/lib/db/collections";
+import { getTenantBySlug } from "@/lib/tenant/resolve";
 import { requireTenantStaff } from "@/lib/auth/context";
 import { queryAuditLogs } from "@/features/audit/service";
 import { TENANT_AUDIT_CATEGORIES } from "@/features/audit/format";
@@ -21,8 +21,7 @@ export default async function TenantAuditTrailPage({
   const { tenantSlug } = await params;
   const { category, outcome, search, page } = await searchParams;
 
-  const tenantsCol = await platformCollection("tenants");
-  const tenant = await tenantsCol.findOne({ slug: tenantSlug });
+  const tenant = await getTenantBySlug(tenantSlug);
   if (!tenant) return null;
 
   try {
