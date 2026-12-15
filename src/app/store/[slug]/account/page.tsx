@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { resolveStorefrontTenant } from "@/lib/tenant/resolve";
+import { storeHref } from "@/lib/tenant/urls";
+import { getStorefrontBasePath } from "@/lib/tenant/urls.server";
 import { tenantDb } from "@/lib/db/scoped";
 import { getCurrentCustomer } from "@/lib/auth/context";
 import { formatMoney } from "@/lib/money";
@@ -15,11 +17,14 @@ export default async function CustomerAccountPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const tenant = await resolveStorefrontTenant(slug);
+  const [tenant, basePath] = await Promise.all([
+    resolveStorefrontTenant(slug),
+    getStorefrontBasePath(slug),
+  ]);
   const customer = await getCurrentCustomer(tenant._id);
 
   if (!customer) {
-    redirect(`/store/${slug}/account/login`);
+    redirect(storeHref(basePath, "/account/login"));
   }
 
   const db = await tenantDb(tenant._id);
@@ -43,13 +48,13 @@ export default async function CustomerAccountPage({
         </div>
 
         <div className="flex items-center gap-3">
-          <Link href={`/store/${slug}/products`}>
+          <Link href={storeHref(basePath, "/products")}>
             <Button variant="outline" size="sm" className="gap-1.5">
               <ShoppingBag className="w-4 h-4" /> Continue Shopping
             </Button>
           </Link>
 
-          <form action={`/store/${slug}/account/logout`} method="POST">
+          <form action={storeHref(basePath, "/account/logout")} method="POST">
             <Button variant="ghost" size="sm" className="gap-1.5 text-rose-600 hover:text-rose-700 hover:bg-rose-50">
               <LogOut className="w-4 h-4" /> Sign Out
             </Button>
@@ -106,7 +111,7 @@ export default async function CustomerAccountPage({
                   When you purchase items from our catalog, you will find order confirmations and tracking information right here.
                 </p>
                 <div className="pt-2">
-                  <Link href={`/store/${slug}/products`}>
+                  <Link href={storeHref(basePath, "/products")}>
                     <Button style={{ backgroundColor: primaryColor }} className="text-white">
                       Browse Catalog
                     </Button>
@@ -166,7 +171,7 @@ export default async function CustomerAccountPage({
                         </p>
                       </div>
 
-                      <Link href={`/store/${slug}/orders/${order._id.toHexString()}`}>
+                      <Link href={storeHref(basePath, `/orders/${order._id.toHexString()}`)}>
                         <Button variant="outline" size="sm" className="gap-1.5 text-xs">
                           <span>View Invoice & Tracking</span>
                           <ExternalLink className="w-3.5 h-3.5" />

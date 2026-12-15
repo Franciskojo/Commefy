@@ -4,6 +4,7 @@ import { Suspense, useActionState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { customerResetPasswordAction } from "./actions";
+import { useStorefrontUrl } from "@/components/storefront/StorefrontContext";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -27,6 +28,7 @@ function ResetPasswordInner({
   primaryColor: string;
 }) {
   const [state, formAction, isPending] = useActionState(customerResetPasswordAction, {});
+  const { href } = useStorefrontUrl();
   const searchParams = useSearchParams();
   const token = searchParams.get("token") || "";
 
@@ -46,7 +48,7 @@ function ResetPasswordInner({
         {!token && (
           <div className="mb-4 p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs font-medium">
             Reset token is missing from the link. Please{" "}
-            <Link href={`/store/${slug}/account/forgot-password`} className="underline font-bold">
+            <Link href={href("/account/forgot-password")} className="underline font-bold">
               request a new reset link
             </Link>
             .
@@ -105,7 +107,7 @@ function ResetPasswordInner({
       </CardContent>
       <CardFooter className="flex flex-col gap-2 border-t border-slate-100 pt-4 text-center">
         <Link
-          href={`/store/${slug}/account/login`}
+          href={href("/account/login")}
           className="inline-flex items-center justify-center gap-1.5 text-xs font-bold text-slate-700 hover:text-indigo-600"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Return to Sign In

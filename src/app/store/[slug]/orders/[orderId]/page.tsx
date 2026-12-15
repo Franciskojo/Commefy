@@ -15,6 +15,8 @@ import { ClearCartOnPaid } from "@/components/storefront/ClearCartOnPaid";
 import { reinitializeOrderPayment } from "@/features/checkout/service";
 import { buildOrderReceiptWhatsAppUrl } from "@/lib/whatsapp";
 import { getTrustedStoreOrigin } from "@/lib/security/url";
+import { storeHref } from "@/lib/tenant/urls";
+import { getStorefrontBasePath, getStorefrontBasePathFromHost } from "@/lib/tenant/urls.server";
 
 async function retryPaymentAction(formData: FormData) {
   "use server";
@@ -41,10 +43,12 @@ async function retryPaymentAction(formData: FormData) {
   }
 
   const headerList = await headers();
-  const origin = await getTrustedStoreOrigin(headerList.get("host"));
+  const host = headerList.get("host");
+  const origin = await getTrustedStoreOrigin(host);
+  const basePath = getStorefrontBasePathFromHost(host, slug);
   const tokenQuery = token ? `?token=${encodeURIComponent(token)}` : "";
-  const returnUrl = `${origin}/store/${slug}/orders/confirm${tokenQuery}`;
-  const cancelUrl = `${origin}/store/${slug}/orders/${orderId}${tokenQuery}`;
+  const returnUrl = `${origin}${storeHref(basePath, "/orders/confirm")}${tokenQuery}`;
+  const cancelUrl = `${origin}${storeHref(basePath, `/orders/${orderId}`)}${tokenQuery}`;
 
   const { checkoutUrl } = await reinitializeOrderPayment({
     tenantId: tenant._id,
@@ -66,7 +70,10 @@ export default async function OrderConfirmationPage({
   const { slug, orderId } = await params;
   const { token } = await searchParams;
 
-  const tenant = await resolveStorefrontTenant(slug);
+  const [tenant, basePath] = await Promise.all([
+    resolveStorefrontTenant(slug),
+    getStorefrontBasePath(slug),
+  ]);
   const db = await tenantDb(tenant._id);
 
   let orderObjectId;
@@ -262,7 +269,7 @@ export default async function OrderConfirmationPage({
       </div>
 
       <div className="text-center pt-4">
-        <Link href={`/store/${slug}/products`}>
+        <Link href={storeHref(basePath, "/products")}>
           <Button variant="outline" size="lg">
             Continue Shopping <ArrowRight className="w-4 h-4 ml-2" />
           </Button>

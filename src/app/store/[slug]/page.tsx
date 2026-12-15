@@ -1,6 +1,8 @@
 import React from "react";
 import Link from "next/link";
 import { resolveStorefrontTenant } from "@/lib/tenant/resolve";
+import { storeHref } from "@/lib/tenant/urls";
+import { getStorefrontBasePath } from "@/lib/tenant/urls.server";
 import { listProducts, listCategories } from "@/features/products/service";
 import { tenantDb } from "@/lib/db/scoped";
 import { formatMoney } from "@/lib/money";
@@ -15,7 +17,10 @@ export default async function StorefrontHomePage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const tenant = await resolveStorefrontTenant(slug);
+  const [tenant, basePath] = await Promise.all([
+    resolveStorefrontTenant(slug),
+    getStorefrontBasePath(slug),
+  ]);
   const db = await tenantDb(tenant._id);
   const settings = await db.storeSettings.findOne({});
 
@@ -87,19 +92,12 @@ export default async function StorefrontHomePage({
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3 pt-2">
               <Link
-                href={`/store/${slug}/products`}
+                href={storeHref(basePath, "/products")}
                 className="inline-flex items-center justify-center gap-2 min-h-[48px] px-7 py-3.5 rounded-xl text-white font-bold text-sm sm:text-base shadow-lg hover:brightness-110 transition-all cursor-pointer"
                 style={{ backgroundColor: primaryColor }}
               >
                 Shop Collection
                 <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5" />
-              </Link>
-
-              <Link
-                href={`/store/${slug}/about`}
-                className="inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-white font-semibold text-sm sm:text-base transition-colors"
-              >
-                About {storeName}
               </Link>
 
               {whatsappUrl && (
@@ -152,7 +150,7 @@ export default async function StorefrontHomePage({
                     <p className="text-base font-extrabold text-white truncate">{storeName}</p>
                   </div>
                   <Link
-                    href={`/store/${slug}/products`}
+                    href={storeHref(basePath, "/products")}
                     className="shrink-0 inline-flex items-center gap-1 px-3.5 py-2 rounded-lg text-xs font-bold text-white shadow-md hover:brightness-110 transition-all"
                     style={{ backgroundColor: primaryColor }}
                   >
@@ -162,7 +160,7 @@ export default async function StorefrontHomePage({
               </div>
             ) : heroProduct ? (
               <Link
-                href={`/store/${slug}/products/${heroProduct.slug}`}
+                href={storeHref(basePath, `/products/${heroProduct.slug}`)}
                 className="group block relative w-full max-w-md mx-auto rounded-2xl overflow-hidden border border-white/15 bg-slate-900/90 shadow-2xl hover:border-white/30 transition-all"
               >
                 <div className="relative aspect-[4/3] overflow-hidden bg-slate-800">
@@ -232,14 +230,9 @@ export default async function StorefrontHomePage({
       {/* Featured Products Showcase */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-10 gap-4">
-          <div>
-            <div className="text-xs font-bold text-indigo-600 uppercase tracking-widest mb-1.5">
-              Handpicked Selection
-            </div>
-            <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">Featured Products</h2>
-          </div>
+          <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight">Featured Products</h2>
           <Link
-            href={`/store/${slug}/products`}
+            href={storeHref(basePath, "/products")}
             className="inline-flex items-center gap-1.5 text-sm font-bold text-indigo-600 hover:text-indigo-700 transition-colors"
           >
             View all products <ArrowRight className="w-4 h-4" />
@@ -295,7 +288,7 @@ export default async function StorefrontHomePage({
             {categories.map((cat) => (
               <Link
                 key={cat._id.toHexString()}
-                href={`/store/${slug}/products?categoryId=${cat._id.toHexString()}`}
+                href={storeHref(basePath, `/products?categoryId=${cat._id.toHexString()}`)}
                 className="group p-6 rounded-2xl bg-white border border-slate-100 hover:border-indigo-200 hover:shadow-md transition-all flex flex-col justify-between"
               >
                 <div>

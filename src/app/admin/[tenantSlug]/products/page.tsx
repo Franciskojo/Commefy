@@ -1,5 +1,6 @@
 import React from "react";
 import { getTenantBySlug } from "@/lib/tenant/resolve";
+import { getStorePublicUrl } from "@/lib/tenant/urls.server";
 import { tenantDb } from "@/lib/db/scoped";
 import { formatMoney } from "@/lib/money";
 import { Card, CardContent } from "@/components/ui/card";
@@ -86,7 +87,7 @@ export default async function TenantAdminProductsPage({
                     const firstVariant = product.variants[0];
                     const stock = stockByProduct.get(product._id.toHexString()) ?? 0;
                     const formattedPrice = formatMoney(product.priceMin, currency);
-                    const productPath = `/store/${tenantSlug}/products/${product.slug}`;
+                    const productPath = getStorePublicUrl(tenantSlug, `/products/${product.slug}`);
 
                     return (
                       <tr key={product._id.toHexString()} className="hover:bg-slate-50/60">

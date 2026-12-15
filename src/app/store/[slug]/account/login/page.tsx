@@ -1,4 +1,6 @@
 import { resolveStorefrontTenant } from "@/lib/tenant/resolve";
+import { storeHref } from "@/lib/tenant/urls";
+import { getStorefrontBasePath } from "@/lib/tenant/urls.server";
 import { tenantDb } from "@/lib/db/scoped";
 import { getCurrentCustomer } from "@/lib/auth/context";
 import { redirect } from "next/navigation";
@@ -10,12 +12,15 @@ export default async function CustomerLoginPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const tenant = await resolveStorefrontTenant(slug);
+  const [tenant, basePath] = await Promise.all([
+    resolveStorefrontTenant(slug),
+    getStorefrontBasePath(slug),
+  ]);
 
   // If already logged in, redirect to account dashboard
   const customer = await getCurrentCustomer(tenant._id);
   if (customer) {
-    redirect(`/store/${slug}/account`);
+    redirect(storeHref(basePath, "/account"));
   }
 
   const db = await tenantDb(tenant._id);

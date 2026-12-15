@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { formatMoney } from "@/lib/money";
 import { useCart } from "./CartContext";
+import { useStorefrontUrl } from "./StorefrontContext";
 import { ShoppingBag, Check, Shield, Truck, RotateCcw, MessageCircle, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -45,6 +46,7 @@ export function ProductDetailClient({
   product,
 }: ProductDetailProps) {
   const { addItem } = useCart();
+  const { href } = useStorefrontUrl();
   const [selectedVariantIndex, setSelectedVariantIndex] = useState(0);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [quantity, setQuantity] = useState(1);
@@ -231,7 +233,7 @@ export function ProductDetailClient({
         <div className="flex flex-col sm:flex-row gap-3">
           {whatsappNumber &&
             (() => {
-              const currentUrl = `${origin}/store/${storeSlug}/products/${product.slug}`;
+              const currentUrl = `${origin}${href(`/products/${product.slug}`)}`;
               const waOrderUrl = buildProductWhatsAppOrderUrl({
                 whatsappPhone: whatsappNumber,
                 storeName: storeName || storeSlug,
@@ -262,7 +264,7 @@ export function ProductDetailClient({
               const url =
                 typeof window !== "undefined"
                   ? window.location.href
-                  : `/store/${storeSlug}/products/${product.slug}`;
+                  : href(`/products/${product.slug}`);
               const waShare = buildProductWhatsAppShareUrl({
                 productName: product.name,
                 formattedPrice: formatMoney(activePrice, currency),

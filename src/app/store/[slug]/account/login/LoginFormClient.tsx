@@ -3,6 +3,7 @@
 import { useActionState, useEffect } from "react";
 import Link from "next/link";
 import { customerLoginAction } from "./actions";
+import { useStorefrontUrl } from "@/components/storefront/StorefrontContext";
 import { swal } from "@/components/ui/sweet-alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
@@ -19,6 +20,7 @@ export function LoginFormClient({
   primaryColor: string;
 }) {
   const [state, formAction, isPending] = useActionState(customerLoginAction, {});
+  const { href } = useStorefrontUrl();
 
   useEffect(() => {
     if (state?.error) {
@@ -64,7 +66,7 @@ export function LoginFormClient({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-xs font-semibold text-slate-700">Password *</label>
               <Link
-                href={`/store/${slug}/account/forgot-password`}
+                href={href("/account/forgot-password")}
                 className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 py-0.5"
               >
                 Forgot password?
@@ -95,7 +97,7 @@ export function LoginFormClient({
         <p className="text-xs text-slate-500">
           New customer?{" "}
           <Link
-            href={`/store/${slug}/account/register`}
+            href={href("/account/register")}
             className="font-bold underline underline-offset-4 text-slate-900 hover:text-indigo-600"
           >
             Create an account

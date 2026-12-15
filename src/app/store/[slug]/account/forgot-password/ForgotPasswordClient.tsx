@@ -3,6 +3,7 @@
 import { useActionState, useEffect } from "react";
 import Link from "next/link";
 import { customerForgotPasswordAction } from "./actions";
+import { useStorefrontUrl } from "@/components/storefront/StorefrontContext";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -25,6 +26,7 @@ export function ForgotPasswordClient({
   primaryColor: string;
 }) {
   const [state, formAction, isPending] = useActionState(customerForgotPasswordAction, {});
+  const { href } = useStorefrontUrl();
 
   useEffect(() => {
     if (state?.success) {
@@ -88,7 +90,7 @@ export function ForgotPasswordClient({
       </CardContent>
       <CardFooter className="flex flex-col gap-2 border-t border-slate-100 pt-4 text-center">
         <Link
-          href={`/store/${slug}/account/login`}
+          href={href("/account/login")}
           className="inline-flex items-center justify-center gap-1.5 text-xs font-bold text-slate-700 hover:text-indigo-600"
         >
           <ArrowLeft className="w-3.5 h-3.5" /> Back to Sign In

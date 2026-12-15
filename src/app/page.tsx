@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LandingHeader } from "@/components/landing/LandingHeader";
+import { buildStorePublicUrl } from "@/lib/tenant/urls";
 import {
   Building2,
   Lock,
@@ -18,6 +19,14 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
 export default function HomePage() {
+  const rootDomain =
+    process.env.PLATFORM_ROOT_DOMAIN ||
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+    process.env.VERCEL_URL ||
+    "";
+  const apexGearUrl = buildStorePublicUrl({ slug: "apex-gear", rootDomain });
+  const luxeApparelUrl = buildStorePublicUrl({ slug: "luxe-apparel", rootDomain });
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 selection:bg-indigo-500 selection:text-white font-sans">
       {/* Top Navigation */}
@@ -279,11 +288,19 @@ const products = await db.products
                 High-performance alpine packs, waterproof shells, and titanium camp stoves featuring multi-attribute variant selections and stock counters.
               </p>
               <div className="flex items-center gap-4 pt-2">
-                <Link href="/store/apex-gear" className="w-full sm:w-auto">
-                  <Button className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-500 text-white font-bold">
-                    Visit Apex Gear <ArrowRight className="w-4 h-4 ml-1.5" />
-                  </Button>
-                </Link>
+                {/^https?:\/\//i.test(apexGearUrl) ? (
+                  <a href={apexGearUrl} className="w-full sm:w-auto">
+                    <Button className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-500 text-white font-bold">
+                      Visit Apex Gear <ArrowRight className="w-4 h-4 ml-1.5" />
+                    </Button>
+                  </a>
+                ) : (
+                  <Link href={apexGearUrl} className="w-full sm:w-auto">
+                    <Button className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-500 text-white font-bold">
+                      Visit Apex Gear <ArrowRight className="w-4 h-4 ml-1.5" />
+                    </Button>
+                  </Link>
+                )}
               </div>
             </div>
 
@@ -296,11 +313,19 @@ const products = await db.products
                 Tailored cashmere knitwear, oversized blazers, and Italian leather accessories with curated imagery, size selectors, and instant cart reviews.
               </p>
               <div className="flex items-center gap-4 pt-2">
-                <Link href="/store/luxe-apparel" className="w-full sm:w-auto">
-                  <Button className="w-full sm:w-auto bg-violet-600 hover:bg-violet-500 text-white font-bold">
-                    Visit Luxe Apparel <ArrowRight className="w-4 h-4 ml-1.5" />
-                  </Button>
-                </Link>
+                {/^https?:\/\//i.test(luxeApparelUrl) ? (
+                  <a href={luxeApparelUrl} className="w-full sm:w-auto">
+                    <Button className="w-full sm:w-auto bg-violet-600 hover:bg-violet-500 text-white font-bold">
+                      Visit Luxe Apparel <ArrowRight className="w-4 h-4 ml-1.5" />
+                    </Button>
+                  </a>
+                ) : (
+                  <Link href={luxeApparelUrl} className="w-full sm:w-auto">
+                    <Button className="w-full sm:w-auto bg-violet-600 hover:bg-violet-500 text-white font-bold">
+                      Visit Luxe Apparel <ArrowRight className="w-4 h-4 ml-1.5" />
+                    </Button>
+                  </Link>
+                )}
               </div>
             </div>
           </div>

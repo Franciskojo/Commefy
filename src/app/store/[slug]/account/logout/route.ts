@@ -3,6 +3,9 @@ import { resolveStorefrontTenant } from "@/lib/tenant/resolve";
 import { getCustomerCookieName, getSessionCookie, deleteSessionCookie, shouldUseSecureCookie } from "@/lib/auth/cookies";
 import { invalidateSession, validateSession } from "@/lib/auth/session";
 import { recordAudit } from "@/lib/audit";
+import { getTrustedStoreOrigin } from "@/lib/security/url";
+import { storeHref } from "@/lib/tenant/urls";
+import { getStorefrontBasePathFromHost } from "@/lib/tenant/urls.server";
 import { FLASH_COOKIE_NAME } from "@/lib/flash";
 
 export async function POST(
@@ -31,7 +34,12 @@ export async function POST(
   }
 
   const secure = await shouldUseSecureCookie();
-  const url = new URL(`/store/${slug}`, request.url);
+  const host = request.headers.get("host");
+  const [origin, basePath] = await Promise.all([
+    getTrustedStoreOrigin(host),
+    Promise.resolve(getStorefrontBasePathFromHost(host, slug)),
+  ]);
+  const url = new URL(storeHref(basePath, ""), origin);
   const res = NextResponse.redirect(url, { status: 303 });
   res.cookies.set({
     name: cookieName,

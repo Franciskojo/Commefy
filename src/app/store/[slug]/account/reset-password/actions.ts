@@ -6,6 +6,8 @@ import { resolveStorefrontTenant } from "@/lib/tenant/resolve";
 import { tenantDb } from "@/lib/db/scoped";
 import { resetCustomerPassword } from "@/features/auth/password-reset";
 import { setFlashAlert } from "@/lib/flash";
+import { storeHref } from "@/lib/tenant/urls";
+import { getStorefrontBasePathFromHost } from "@/lib/tenant/urls.server";
 import { toPublicError } from "@/lib/errors";
 
 export interface CustomerResetState {
@@ -54,5 +56,7 @@ export async function customerResetPasswordAction(
     return { error: toPublicError(err).body.message };
   }
 
-  redirect(`/store/${slug}/account/login`);
+  const h = await headers();
+  const basePath = getStorefrontBasePathFromHost(h.get("host"), slug);
+  redirect(storeHref(basePath, "/account/login"));
 }

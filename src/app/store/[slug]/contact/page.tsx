@@ -1,6 +1,8 @@
 import React from "react";
 import Link from "next/link";
 import { resolveStorefrontTenant } from "@/lib/tenant/resolve";
+import { storeHref } from "@/lib/tenant/urls";
+import { getStorefrontBasePath } from "@/lib/tenant/urls.server";
 import { tenantDb } from "@/lib/db/scoped";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,7 +14,10 @@ export default async function StorefrontContactPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const tenant = await resolveStorefrontTenant(slug);
+  const [tenant, basePath] = await Promise.all([
+    resolveStorefrontTenant(slug),
+    getStorefrontBasePath(slug),
+  ]);
   const db = await tenantDb(tenant._id);
   const settings = await db.storeSettings.findOne({});
 
@@ -26,7 +31,7 @@ export default async function StorefrontContactPage({
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-10">
       <div>
         <Link
-          href={`/store/${slug}`}
+          href={storeHref(basePath, "")}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" /> Back to {storeName}
@@ -124,7 +129,7 @@ export default async function StorefrontContactPage({
                 <Mail className="w-4 h-4 mr-2" /> Email Customer Support
               </Button>
             </a>
-            <Link href={`/store/${slug}/policies/shipping`}>
+            <Link href={storeHref(basePath, "/policies/shipping")}>
               <Button variant="outline">View Shipping & Returns Policy</Button>
             </Link>
           </div>

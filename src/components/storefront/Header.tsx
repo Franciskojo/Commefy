@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useCart } from "./CartContext";
+import { useStorefrontUrl } from "./StorefrontContext";
 import { ShoppingBag, Search, User, Menu, X } from "lucide-react";
 
 export function Header({
@@ -17,6 +18,7 @@ export function Header({
   primaryColor?: string;
 }) {
   const { totalCount, openCart } = useCart();
+  const { href } = useStorefrontUrl();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
@@ -32,7 +34,7 @@ export function Header({
         </button>
 
         {/* Brand / Logo */}
-        <Link href={`/store/${storeSlug}`} className="flex items-center gap-2.5 min-w-0 flex-1 lg:flex-initial">
+        <Link href={href("")} className="flex items-center gap-2.5 min-w-0 flex-1 lg:flex-initial">
           {logoUrl ? (
             <img src={logoUrl} alt={storeName} className="h-9 sm:h-10 w-auto object-contain rounded-md shrink-0" />
           ) : (
@@ -51,25 +53,25 @@ export function Header({
         {/* Desktop Navigation */}
         <nav className="hidden lg:flex items-center gap-8">
           <Link
-            href={`/store/${storeSlug}`}
+            href={href("")}
             className="text-sm font-semibold text-slate-700 hover:text-slate-900 transition-colors"
           >
             Home
           </Link>
           <Link
-            href={`/store/${storeSlug}/products`}
+            href={href("/products")}
             className="text-sm font-semibold text-slate-700 hover:text-slate-900 transition-colors"
           >
             All Products
           </Link>
           <Link
-            href={`/store/${storeSlug}/about`}
+            href={href("/about")}
             className="text-sm font-semibold text-slate-700 hover:text-slate-900 transition-colors"
           >
             About Us
           </Link>
           <Link
-            href={`/store/${storeSlug}/contact`}
+            href={href("/contact")}
             className="text-sm font-semibold text-slate-700 hover:text-slate-900 transition-colors"
           >
             Contact
@@ -79,7 +81,7 @@ export function Header({
         {/* Right Action Icons */}
         <div className="flex items-center gap-1 sm:gap-3 shrink-0">
           <Link
-            href={`/store/${storeSlug}/account`}
+            href={href("/account")}
             className="p-2.5 text-slate-600 hover:text-slate-900 rounded-full hover:bg-slate-100 transition-colors"
             title="Customer Account"
           >
@@ -109,35 +111,35 @@ export function Header({
       {mobileMenuOpen && (
         <div className="lg:hidden border-t border-slate-100 bg-white px-4 pt-3 pb-6 space-y-3">
           <Link
-            href={`/store/${storeSlug}`}
+            href={href("")}
             onClick={() => setMobileMenuOpen(false)}
             className="block px-3 py-2 text-base font-semibold text-slate-700 hover:bg-slate-50 rounded-lg"
           >
             Home
           </Link>
           <Link
-            href={`/store/${storeSlug}/products`}
+            href={href("/products")}
             onClick={() => setMobileMenuOpen(false)}
             className="block px-3 py-2 text-base font-semibold text-slate-700 hover:bg-slate-50 rounded-lg"
           >
             All Products
           </Link>
           <Link
-            href={`/store/${storeSlug}/about`}
+            href={href("/about")}
             onClick={() => setMobileMenuOpen(false)}
             className="block px-3 py-2 text-base font-semibold text-slate-700 hover:bg-slate-50 rounded-lg"
           >
             About Us
           </Link>
           <Link
-            href={`/store/${storeSlug}/contact`}
+            href={href("/contact")}
             onClick={() => setMobileMenuOpen(false)}
             className="block px-3 py-2 text-base font-semibold text-slate-700 hover:bg-slate-50 rounded-lg"
           >
             Contact
           </Link>
           <Link
-            href={`/store/${storeSlug}/account`}
+            href={href("/account")}
             onClick={() => setMobileMenuOpen(false)}
             className="block px-3 py-2 text-base font-semibold text-slate-700 hover:bg-slate-50 rounded-lg"
           >

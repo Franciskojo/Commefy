@@ -12,6 +12,7 @@ import { createSession } from "@/lib/auth/session";
 import { setSessionCookie, USER_SESSION_COOKIE } from "@/lib/auth/cookies";
 import { randomToken } from "@/lib/security/crypto";
 import { sendEmail } from "@/lib/email/service";
+import { getStorePublicUrl } from "@/lib/tenant/urls.server";
 import type { TenantDoc, UserDoc, StoreSettingsDoc, SubscriptionDoc } from "@/lib/db/types";
 import type { CurrencyCode } from "@/lib/money";
 
@@ -218,11 +219,12 @@ export async function registerTenant(input: RegisterTenantInput): Promise<{
   });
 
   // 6. Welcome email to merchant owner (capped wait at 4s so slow networks never delay signup redirect)
+  const storeUrl = getStorePublicUrl(baseSlug, "", { absolute: true });
   await Promise.race([
     sendEmail({
       to: email,
       subject: `Welcome to Commefy — ${input.storeName.trim()} is Live!`,
-      text: `Hi ${input.ownerName.trim()},\n\nWelcome to Commefy! Your online store "${input.storeName.trim()}" (/store/${baseSlug}) has been created and is ready for business.\n\nQuick start checklist:\n1. Upload your first products in /admin/${baseSlug}/products\n2. Connect your bank account in 1 click for automatic Paystack payouts in /admin/${baseSlug}/payments\n3. Add your WhatsApp sales number in /admin/${baseSlug}/settings\n\nHappy selling!\n— The Commefy Team`,
+      text: `Hi ${input.ownerName.trim()},\n\nWelcome to Commefy! Your online store "${input.storeName.trim()}" (${storeUrl}) has been created and is ready for business.\n\nQuick start checklist:\n1. Upload your first products in /admin/${baseSlug}/products\n2. Connect your bank account in 1 click for automatic Paystack payouts in /admin/${baseSlug}/payments\n3. Add your WhatsApp sales number in /admin/${baseSlug}/settings\n\nHappy selling!\n— The Commefy Team`,
     }).catch(() => {}),
     new Promise((resolve) => setTimeout(resolve, 4000)),
   ]);

@@ -1,18 +1,25 @@
 import React from "react";
 import Link from "next/link";
 import { ShieldCheck, Truck, RotateCcw, Headphones } from "lucide-react";
+import { storeHref } from "@/lib/tenant/urls";
 
 export function Footer({
   storeName,
   storeSlug,
+  basePath,
+  platformUrl = "/",
   tagline,
   contactEmail,
 }: {
   storeName: string;
   storeSlug: string;
+  basePath?: string;
+  platformUrl?: string;
   tagline?: string;
   contactEmail?: string;
 }) {
+  const resolvedBase = basePath ?? `/store/${storeSlug}`;
+  const isExternalPlatform = /^https?:\/\//i.test(platformUrl);
   return (
     <footer className="bg-slate-950 text-slate-400 mt-24">
       {/* Trust Badges */}
@@ -78,17 +85,17 @@ export function Footer({
           <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-4">Shop</h4>
           <ul className="space-y-2.5 text-sm">
             <li>
-              <Link href={`/store/${storeSlug}/products`} className="hover:text-white transition-colors">
+              <Link href={storeHref(resolvedBase, "/products")} className="hover:text-white transition-colors">
                 All Products
               </Link>
             </li>
             <li>
-              <Link href={`/store/${storeSlug}/products?sort=best_selling`} className="hover:text-white transition-colors">
+              <Link href={storeHref(resolvedBase, "/products?sort=best_selling")} className="hover:text-white transition-colors">
                 Best Sellers
               </Link>
             </li>
             <li>
-              <Link href={`/store/${storeSlug}/products?featured=true`} className="hover:text-white transition-colors">
+              <Link href={storeHref(resolvedBase, "/products?featured=true")} className="hover:text-white transition-colors">
                 Featured
               </Link>
             </li>
@@ -99,17 +106,17 @@ export function Footer({
           <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-4">Policies</h4>
           <ul className="space-y-2.5 text-sm">
             <li>
-              <Link href={`/store/${storeSlug}/policies/privacy`} className="hover:text-white transition-colors">
+              <Link href={storeHref(resolvedBase, "/policies/privacy")} className="hover:text-white transition-colors">
                 Privacy Policy
               </Link>
             </li>
             <li>
-              <Link href={`/store/${storeSlug}/policies/terms`} className="hover:text-white transition-colors">
+              <Link href={storeHref(resolvedBase, "/policies/terms")} className="hover:text-white transition-colors">
                 Terms of Service
               </Link>
             </li>
             <li>
-              <Link href={`/store/${storeSlug}/policies/shipping`} className="hover:text-white transition-colors">
+              <Link href={storeHref(resolvedBase, "/policies/shipping")} className="hover:text-white transition-colors">
                 Shipping & Returns
               </Link>
             </li>
@@ -121,12 +128,21 @@ export function Footer({
           <p className="text-xs text-slate-400 mb-3">
             Powered by Commefy Multi-Tenant E-Commerce SaaS.
           </p>
-          <Link
-            href="/"
-            className="inline-flex text-xs text-indigo-400 hover:text-indigo-300 font-medium"
-          >
-            Create your own online store &rarr;
-          </Link>
+          {isExternalPlatform ? (
+            <a
+              href={platformUrl}
+              className="inline-flex text-xs text-indigo-400 hover:text-indigo-300 font-medium"
+            >
+              Create your own online store &rarr;
+            </a>
+          ) : (
+            <Link
+              href={platformUrl || "/"}
+              className="inline-flex text-xs text-indigo-400 hover:text-indigo-300 font-medium"
+            >
+              Create your own online store &rarr;
+            </Link>
+          )}
         </div>
       </div>
 

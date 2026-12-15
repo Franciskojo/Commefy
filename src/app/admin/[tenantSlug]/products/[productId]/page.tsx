@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { platformCollection } from "@/lib/db/collections";
 import { tenantDb } from "@/lib/db/scoped";
 import { getProductById } from "@/features/products/service";
+import { getStorePublicUrl } from "@/lib/tenant/urls.server";
 import { parseObjectId } from "@/lib/ids";
 import { CURRENCIES } from "@/lib/money";
 import { ArrowLeft, ExternalLink } from "lucide-react";
@@ -58,13 +59,14 @@ export default async function EditProductPage({
           </h1>
         </div>
 
-        <Link
-          href={`/store/${tenantSlug}/products/${product.slug}`}
+        <a
+          href={getStorePublicUrl(tenantSlug, `/products/${product.slug}`)}
           target="_blank"
+          rel="noopener noreferrer"
           className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-600 hover:text-indigo-700"
         >
           View Live Product <ExternalLink className="w-3.5 h-3.5" />
-        </Link>
+        </a>
       </div>
 
       <EditProductForm

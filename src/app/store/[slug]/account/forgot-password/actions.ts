@@ -5,6 +5,7 @@ import { resolveStorefrontTenant } from "@/lib/tenant/resolve";
 import { tenantDb } from "@/lib/db/scoped";
 import { requestCustomerPasswordReset } from "@/features/auth/password-reset";
 import { getTrustedStoreOrigin } from "@/lib/security/url";
+import { getStorefrontBasePathFromHost } from "@/lib/tenant/urls.server";
 import { toPublicError } from "@/lib/errors";
 
 export interface CustomerForgotState {
@@ -31,7 +32,9 @@ export async function customerForgotPasswordAction(
     const storeName = settings?.storeName || tenant.name;
 
     const h = await headers();
-    const baseUrl = await getTrustedStoreOrigin(h.get("host"));
+    const host = h.get("host");
+    const baseUrl = await getTrustedStoreOrigin(host);
+    const basePath = getStorefrontBasePathFromHost(host, slug);
     const ip = h.get("x-forwarded-for")?.split(",")[0]?.trim() || undefined;
 
     await requestCustomerPasswordReset({
@@ -40,6 +43,7 @@ export async function customerForgotPasswordAction(
       storeName,
       email,
       baseUrl,
+      basePath,
       ip,
     });
 

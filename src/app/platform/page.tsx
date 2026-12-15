@@ -1,5 +1,6 @@
 import React from "react";
 import { getPlatformMetrics, listAllTenants } from "@/features/platform/service";
+import { getStorePublicUrl } from "@/lib/tenant/urls.server";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
@@ -170,13 +171,14 @@ export default async function PlatformOverviewPage() {
                       >
                         Dashboard
                       </Link>
-                      <Link
-                        href={`/store/${t.slug}`}
+                      <a
+                        href={getStorePublicUrl(t.slug)}
                         target="_blank"
+                        rel="noopener noreferrer"
                         className="text-xs font-semibold text-slate-500 hover:underline"
                       >
                         Storefront
-                      </Link>
+                      </a>
                     </td>
                   </tr>
                 ))}

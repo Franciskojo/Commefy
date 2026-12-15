@@ -18,6 +18,7 @@ export function ProductShareActions({
   const [copied, setCopied] = useState(false);
 
   const getFullUrl = () => {
+    if (/^https?:\/\//i.test(productPath)) return productPath;
     if (typeof window === "undefined") return productPath;
     return `${window.location.origin}${productPath}`;
   };

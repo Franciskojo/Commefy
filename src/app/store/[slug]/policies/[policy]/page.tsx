@@ -2,6 +2,8 @@ import React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { resolveStorefrontTenant } from "@/lib/tenant/resolve";
+import { storeHref } from "@/lib/tenant/urls";
+import { getStorefrontBasePath } from "@/lib/tenant/urls.server";
 import { tenantDb } from "@/lib/db/scoped";
 import { Card, CardContent } from "@/components/ui/card";
 import { ArrowLeft } from "lucide-react";
@@ -12,7 +14,10 @@ export default async function StorefrontPolicyPage({
   params: Promise<{ slug: string; policy: string }>;
 }) {
   const { slug, policy } = await params;
-  const tenant = await resolveStorefrontTenant(slug);
+  const [tenant, basePath] = await Promise.all([
+    resolveStorefrontTenant(slug),
+    getStorefrontBasePath(slug),
+  ]);
   const db = await tenantDb(tenant._id);
   const settings = await db.storeSettings.findOne({});
   const storeName = settings?.storeName || tenant.name;
@@ -43,7 +48,7 @@ export default async function StorefrontPolicyPage({
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
       <div>
         <Link
-          href={`/store/${slug}`}
+          href={storeHref(basePath, "")}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" /> Back to {storeName}

@@ -91,6 +91,24 @@ describe("Security Hardening Regression Tests", () => {
     );
   });
 
+  it("enforces safeStoreRedirectPath boundary on tenant subdomains (basePath = '')", () => {
+    expect(safeStoreRedirectPath("/", "acme", "/account", "")).toBe("/");
+    expect(safeStoreRedirectPath("/account/orders?page=2", "acme", "/account", "")).toBe(
+      "/account/orders?page=2",
+    );
+    expect(safeStoreRedirectPath("/products/running-shoe", "acme", "/account", "")).toBe(
+      "/products/running-shoe",
+    );
+
+    // Block reserved platform paths and cross-tenant store prefixes under subdomains
+    expect(safeStoreRedirectPath("/admin/acme", "acme", "/account", "")).toBe("/account");
+    expect(safeStoreRedirectPath("/platform", "acme", "/account", "")).toBe("/account");
+    expect(safeStoreRedirectPath("/auth/login", "acme", "/account", "")).toBe("/account");
+    expect(safeStoreRedirectPath("/api/health", "acme", "/account", "")).toBe("/account");
+    expect(safeStoreRedirectPath("/store/other-tenant", "acme", "/account", "")).toBe("/account");
+    expect(safeStoreRedirectPath("https://evil.com", "acme", "/account", "")).toBe("/account");
+  });
+
   it("prevents SaaS billing plan spoofing, cross-tenant replay, and underpayment", () => {
     const baseVerify = {
       verified: true,

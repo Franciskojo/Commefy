@@ -26,11 +26,12 @@ import {
 interface AdminNavProps {
   tenantSlug: string;
   tenantName: string;
+  storefrontUrl: string;
   staffName: string;
   staffRole: string;
 }
 
-export function AdminNav({ tenantSlug, tenantName, staffName, staffRole }: AdminNavProps) {
+export function AdminNav({ tenantSlug, tenantName, storefrontUrl, staffName, staffRole }: AdminNavProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const pathname = usePathname();
@@ -116,14 +117,15 @@ export function AdminNav({ tenantSlug, tenantName, staffName, staffRole }: Admin
         </Link>
 
         <div className="flex items-center gap-2">
-          <Link
-            href={`/store/${tenantSlug}`}
+          <a
+            href={storefrontUrl}
             target="_blank"
+            rel="noopener noreferrer"
             className="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-800 text-xs flex items-center gap-1"
             title="Open Storefront"
           >
             <ExternalLink className="w-4 h-4" />
-          </Link>
+          </a>
 
           <button
             onClick={() => setMobileOpen(!mobileOpen)}
@@ -172,14 +174,15 @@ export function AdminNav({ tenantSlug, tenantName, staffName, staffRole }: Admin
             </span>
           </Link>
 
-          <Link
-            href={`/store/${tenantSlug}`}
+          <a
+            href={storefrontUrl}
             target="_blank"
+            rel="noopener noreferrer"
             className="mt-4 flex items-center justify-between px-3 py-2 rounded-lg bg-slate-800/80 hover:bg-slate-800 text-xs font-medium text-slate-300 transition-colors"
           >
             <span>View Storefront</span>
             <ExternalLink className="w-3.5 h-3.5" />
-          </Link>
+          </a>
         </div>
 
         {/* Links */}

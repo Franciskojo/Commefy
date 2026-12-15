@@ -1,5 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { resolveStorefrontTenant } from "@/lib/tenant/resolve";
+import { storeHref } from "@/lib/tenant/urls";
+import { getStorefrontBasePath } from "@/lib/tenant/urls.server";
 import { tenantDb } from "@/lib/db/scoped";
 import { confirmOrderPayment } from "@/features/checkout/service";
 
@@ -18,7 +20,10 @@ export default async function OrderConfirmCallbackPage({
     notFound();
   }
 
-  const tenant = await resolveStorefrontTenant(slug);
+  const [tenant, basePath] = await Promise.all([
+    resolveStorefrontTenant(slug),
+    getStorefrontBasePath(slug),
+  ]);
   const db = await tenantDb(tenant._id);
 
   const payment = await db.payments.findOne({ reference: paymentReference });
@@ -35,7 +40,7 @@ export default async function OrderConfirmCallbackPage({
     console.error("Order payment confirmation warning:", err);
   }
 
-  const targetUrl = `/store/${slug}/orders/${payment.orderId.toHexString()}${
+  const targetUrl = `${storeHref(basePath, `/orders/${payment.orderId.toHexString()}`)}${
     token ? `?token=${encodeURIComponent(token)}` : ""
   }`;
   redirect(targetUrl);

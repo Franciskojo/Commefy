@@ -1,5 +1,7 @@
 import React from "react";
 import { resolveStorefrontTenant } from "@/lib/tenant/resolve";
+import { storeHref } from "@/lib/tenant/urls";
+import { getStorefrontBasePath } from "@/lib/tenant/urls.server";
 import { listProducts, listCategories } from "@/features/products/service";
 import { tenantDb } from "@/lib/db/scoped";
 import { ProductCard } from "@/components/storefront/ProductCard";
@@ -37,7 +39,10 @@ export default async function ProductsCatalogPage({
   const { slug } = await params;
   const sParams = await searchParams;
 
-  const tenant = await resolveStorefrontTenant(slug);
+  const [tenant, basePath] = await Promise.all([
+    resolveStorefrontTenant(slug),
+    getStorefrontBasePath(slug),
+  ]);
   const db = await tenantDb(tenant._id);
   const settings = await db.storeSettings.findOne({});
   const currency = settings?.currency || "USD";
@@ -90,7 +95,7 @@ export default async function ProductsCatalogPage({
             {/* Sort options */}
             <div className="flex items-center gap-1 text-xs bg-white border border-slate-200 rounded-lg p-1">
               <Link
-                href={`/store/${slug}/products${buildQueryString(sParams, { sort: "newest", page: undefined })}`}
+                href={storeHref(basePath, `/products${buildQueryString(sParams, { sort: "newest", page: undefined })}`)}
                 className={`px-2.5 py-1.5 rounded-md font-semibold transition-colors ${
                   !sParams.sort || sParams.sort === "newest"
                     ? "bg-indigo-600 text-white"
@@ -100,7 +105,7 @@ export default async function ProductsCatalogPage({
                 Newest
               </Link>
               <Link
-                href={`/store/${slug}/products${buildQueryString(sParams, { sort: "price_asc", page: undefined })}`}
+                href={storeHref(basePath, `/products${buildQueryString(sParams, { sort: "price_asc", page: undefined })}`)}
                 className={`px-2.5 py-1.5 rounded-md font-semibold transition-colors ${
                   sParams.sort === "price_asc"
                     ? "bg-indigo-600 text-white"
@@ -110,7 +115,7 @@ export default async function ProductsCatalogPage({
                 Price: Low
               </Link>
               <Link
-                href={`/store/${slug}/products${buildQueryString(sParams, { sort: "price_desc", page: undefined })}`}
+                href={storeHref(basePath, `/products${buildQueryString(sParams, { sort: "price_desc", page: undefined })}`)}
                 className={`px-2.5 py-1.5 rounded-md font-semibold transition-colors ${
                   sParams.sort === "price_desc"
                     ? "bg-indigo-600 text-white"
@@ -131,7 +136,7 @@ export default async function ProductsCatalogPage({
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 font-semibold border border-indigo-100">
                 &ldquo;{sParams.search}&rdquo;
                 <Link
-                  href={`/store/${slug}/products${buildQueryString(sParams, { search: undefined, page: undefined })}`}
+                  href={storeHref(basePath, `/products${buildQueryString(sParams, { search: undefined, page: undefined })}`)}
                   className="hover:text-indigo-900"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -142,7 +147,7 @@ export default async function ProductsCatalogPage({
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 font-semibold border border-indigo-100">
                 Category: {activeCategory.name}
                 <Link
-                  href={`/store/${slug}/products${buildQueryString(sParams, { categoryId: undefined, page: undefined })}`}
+                  href={storeHref(basePath, `/products${buildQueryString(sParams, { categoryId: undefined, page: undefined })}`)}
                   className="hover:text-indigo-900"
                 >
                   <X className="w-3.5 h-3.5" />
@@ -150,7 +155,7 @@ export default async function ProductsCatalogPage({
               </span>
             )}
             <Link
-              href={`/store/${slug}/products`}
+              href={storeHref(basePath, "/products")}
               className="text-xs font-semibold text-rose-600 hover:text-rose-700 hover:underline ml-2"
             >
               Reset all
@@ -162,7 +167,7 @@ export default async function ProductsCatalogPage({
         {categories.length > 0 && (
           <div className="flex lg:hidden items-center gap-2 overflow-x-auto pb-1 pt-1 scrollbar-none">
             <Link
-              href={`/store/${slug}/products${buildQueryString(sParams, { categoryId: undefined, page: undefined })}`}
+              href={storeHref(basePath, `/products${buildQueryString(sParams, { categoryId: undefined, page: undefined })}`)}
               className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
                 !sParams.categoryId
                   ? "bg-indigo-600 text-white shadow-sm"
@@ -174,7 +179,7 @@ export default async function ProductsCatalogPage({
             {categories.map((cat) => (
               <Link
                 key={cat._id.toHexString()}
-                href={`/store/${slug}/products${buildQueryString(sParams, { categoryId: cat._id.toHexString(), page: undefined })}`}
+                href={storeHref(basePath, `/products${buildQueryString(sParams, { categoryId: cat._id.toHexString(), page: undefined })}`)}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors ${
                   sParams.categoryId === cat._id.toHexString()
                     ? "bg-indigo-600 text-white shadow-sm"
@@ -195,7 +200,7 @@ export default async function ProductsCatalogPage({
             <h3 className="font-bold text-sm text-slate-900 uppercase tracking-wider">Categories</h3>
             <div className="space-y-1">
               <Link
-                href={`/store/${slug}/products${buildQueryString(sParams, { categoryId: undefined, page: undefined })}`}
+                href={storeHref(basePath, `/products${buildQueryString(sParams, { categoryId: undefined, page: undefined })}`)}
                 className={`block px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                   !sParams.categoryId
                     ? "bg-indigo-50 text-indigo-700 font-semibold"
@@ -207,7 +212,7 @@ export default async function ProductsCatalogPage({
               {categories.map((cat) => (
                 <Link
                   key={cat._id.toHexString()}
-                  href={`/store/${slug}/products${buildQueryString(sParams, { categoryId: cat._id.toHexString(), page: undefined })}`}
+                  href={storeHref(basePath, `/products${buildQueryString(sParams, { categoryId: cat._id.toHexString(), page: undefined })}`)}
                   className={`block px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
                     sParams.categoryId === cat._id.toHexString()
                       ? "bg-indigo-50 text-indigo-700 font-semibold"
@@ -229,7 +234,7 @@ export default async function ProductsCatalogPage({
               <h3 className="text-lg font-bold text-slate-800">No products match your criteria</h3>
               <p className="text-sm mt-1">Try clearing your search query or choosing another category.</p>
               <Link
-                href={`/store/${slug}/products`}
+                href={storeHref(basePath, "/products")}
                 className="inline-block mt-4 text-sm font-semibold text-indigo-600 hover:underline"
               >
                 Clear all filters
@@ -274,7 +279,7 @@ export default async function ProductsCatalogPage({
               <div className="flex items-center gap-2">
                 {page > 1 ? (
                   <Link
-                    href={`/store/${slug}/products${buildQueryString(sParams, { page: String(page - 1) })}`}
+                    href={storeHref(basePath, `/products${buildQueryString(sParams, { page: String(page - 1) })}`)}
                     className="px-3.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition-colors"
                   >
                     &larr; Previous
@@ -287,7 +292,7 @@ export default async function ProductsCatalogPage({
 
                 {page < totalPages ? (
                   <Link
-                    href={`/store/${slug}/products${buildQueryString(sParams, { page: String(page + 1) })}`}
+                    href={storeHref(basePath, `/products${buildQueryString(sParams, { page: String(page + 1) })}`)}
                     className="px-3.5 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition-colors"
                   >
                     Next &rarr;

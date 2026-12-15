@@ -96,12 +96,25 @@ export function serializeJsonLd(data: unknown): string {
     .replace(/&/g, "\\u0026");
 }
 
+const RESERVED_PLATFORM_PREFIXES = ["/admin", "/platform", "/auth", "/api", "/_next", "/store"];
+
 /**
- * Validates a post-login redirect target scoped to a specific storefront path.
+ * Validates a post-login redirect target scoped to a specific storefront path or subdomain root.
  */
-export function safeStoreRedirectPath(target: unknown, storeSlug: string, fallback: string): string {
+export function safeStoreRedirectPath(
+  target: unknown,
+  storeSlug: string,
+  fallback: string,
+  basePath?: string,
+): string {
   const clean = safeRedirectPath(target, fallback);
-  const storeRoot = `/store/${storeSlug}`;
+  if (basePath === "") {
+    const isReservedPlatformPath = RESERVED_PLATFORM_PREFIXES.some(
+      (prefix) => clean === prefix || clean.startsWith(`${prefix}/`) || clean.startsWith(`${prefix}?`),
+    );
+    return isReservedPlatformPath ? fallback : clean;
+  }
+  const storeRoot = basePath ?? `/store/${storeSlug}`;
   if (clean === storeRoot || clean.startsWith(`${storeRoot}/`) || clean.startsWith(`${storeRoot}?`)) {
     return clean;
   }

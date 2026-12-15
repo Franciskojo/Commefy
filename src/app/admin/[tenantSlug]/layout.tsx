@@ -1,6 +1,7 @@
 import React from "react";
 import { notFound, redirect } from "next/navigation";
 import { getTenantBySlug } from "@/lib/tenant/resolve";
+import { getStorePublicUrl } from "@/lib/tenant/urls.server";
 import { requireTenantStaff } from "@/lib/auth/context";
 import { AdminNav } from "@/components/admin/AdminNav";
 import Link from "next/link";
@@ -54,11 +55,14 @@ export default async function TenantAdminLayout({
     );
   }
 
+  const storefrontUrl = getStorePublicUrl(tenantSlug);
+
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-slate-50">
       <AdminNav
         tenantSlug={tenantSlug}
         tenantName={tenant.name}
+        storefrontUrl={storefrontUrl}
         staffName={staff.user.name}
         staffRole={staff.role}
       />

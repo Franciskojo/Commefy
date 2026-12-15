@@ -1,7 +1,9 @@
 import React from "react";
 import { notFound } from "next/navigation";
 import { resolveStorefrontTenant } from "@/lib/tenant/resolve";
+import { getStorefrontBasePath, getPlatformRootUrl } from "@/lib/tenant/urls.server";
 import { tenantDb } from "@/lib/db/scoped";
+import { StorefrontProvider } from "@/components/storefront/StorefrontContext";
 import { CartProvider } from "@/components/storefront/CartContext";
 import { Header } from "@/components/storefront/Header";
 import { Footer } from "@/components/storefront/Footer";
@@ -69,28 +71,34 @@ export default async function StorefrontLayout({
 
   const primaryColor = settings?.branding?.primaryColor || "#4f46e5";
   const currency = settings?.currency || "USD";
+  const basePath = await getStorefrontBasePath(slug);
+  const platformUrl = getPlatformRootUrl();
 
   return (
-    <CartProvider>
-      <div className="min-h-screen flex flex-col bg-slate-50/50">
-        <Header
-          storeName={settings?.storeName || tenant.name}
-          storeSlug={slug}
-          logoUrl={settings?.branding?.logoUrl}
-          primaryColor={primaryColor}
-        />
+    <StorefrontProvider basePath={basePath} storeSlug={slug} platformUrl={platformUrl}>
+      <CartProvider>
+        <div className="min-h-screen flex flex-col bg-slate-50/50">
+          <Header
+            storeName={settings?.storeName || tenant.name}
+            storeSlug={slug}
+            logoUrl={settings?.branding?.logoUrl}
+            primaryColor={primaryColor}
+          />
 
-        <main className="flex-1">{children}</main>
+          <main className="flex-1">{children}</main>
 
-        <Footer
-          storeName={settings?.storeName || tenant.name}
-          storeSlug={slug}
-          tagline={settings?.tagline}
-          contactEmail={settings?.contact?.email}
-        />
+          <Footer
+            storeName={settings?.storeName || tenant.name}
+            storeSlug={slug}
+            basePath={basePath}
+            platformUrl={platformUrl}
+            tagline={settings?.tagline}
+            contactEmail={settings?.contact?.email}
+          />
 
-        <CartDrawer storeSlug={slug} currency={currency} />
-      </div>
-    </CartProvider>
+          <CartDrawer storeSlug={slug} currency={currency} />
+        </div>
+      </CartProvider>
+    </StorefrontProvider>
   );
 }

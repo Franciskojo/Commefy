@@ -8,6 +8,8 @@ import { headers } from "next/headers";
 import { computeQuote } from "@/features/checkout/pricing";
 import { toPublicError } from "@/lib/errors";
 import { getTrustedStoreOrigin } from "@/lib/security/url";
+import { storeHref } from "@/lib/tenant/urls";
+import { getStorefrontBasePathFromHost } from "@/lib/tenant/urls.server";
 import { assertRateLimit } from "@/lib/security/ratelimit";
 import { getServerActionClientIp } from "@/lib/security/api-guard";
 
@@ -89,7 +91,9 @@ export async function submitCheckoutAction(params: {
 
     const tenant = await resolveStorefrontTenant(params.storeSlug);
     const headerList = await headers();
-    const origin = await getTrustedStoreOrigin(headerList.get("host"));
+    const host = headerList.get("host");
+    const origin = await getTrustedStoreOrigin(host);
+    const basePath = getStorefrontBasePathFromHost(host, params.storeSlug);
 
     const parsedItems = params.items.map((i) => ({
       productId: parseObjectId(i.productId),
@@ -97,7 +101,7 @@ export async function submitCheckoutAction(params: {
       quantity: i.quantity,
     }));
 
-    const returnUrl = `${origin}/store/${params.storeSlug}/orders/confirm`;
+    const returnUrl = `${origin}${storeHref(basePath, "/orders/confirm")}`;
 
     const { order, checkoutUrl, accessToken } = await createCheckoutOrder({
       tenantId: tenant._id,
@@ -116,12 +120,12 @@ export async function submitCheckoutAction(params: {
         phone: params.phone,
       },
       returnUrl,
-      cancelUrl: `${origin}/store/${params.storeSlug}/checkout`,
+      cancelUrl: `${origin}${storeHref(basePath, "/checkout")}`,
     });
 
     const targetUrl = checkoutUrl
       ? checkoutUrl
-      : `/store/${params.storeSlug}/orders/${order._id.toHexString()}?token=${accessToken}`;
+      : `${storeHref(basePath, `/orders/${order._id.toHexString()}`)}?token=${accessToken}`;
 
     return { success: true, redirectUrl: targetUrl };
   } catch (err) {

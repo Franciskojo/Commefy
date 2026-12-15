@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { useCart } from "./CartContext";
+import { useStorefrontUrl } from "./StorefrontContext";
 import { formatMoney } from "@/lib/money";
 import { X, Trash2, ShoppingBag, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ export function CartDrawer({
   currency?: string;
 }) {
   const { items, isOpen, closeCart, updateQuantity, removeItem, totalCount, subtotal } = useCart();
+  const { href } = useStorefrontUrl();
 
   if (!isOpen) return null;
 
@@ -119,7 +121,7 @@ export function CartDrawer({
               <p className="text-xs text-slate-500">Shipping and taxes calculated at checkout.</p>
 
               <Link
-                href={`/store/${storeSlug}/checkout`}
+                href={href("/checkout")}
                 onClick={closeCart}
                 className="w-full flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-indigo-600 text-white font-semibold hover:bg-indigo-700 transition-all shadow-md shadow-indigo-600/20"
               >

@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/components/storefront/CartContext";
+import { useStorefrontUrl } from "@/components/storefront/StorefrontContext";
 import { formatMoney } from "@/lib/money";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,7 @@ export function CheckoutClient({
 }) {
   const router = useRouter();
   const { items } = useCart();
+  const { href } = useStorefrontUrl();
 
   // Form states
   const [email, setEmail] = useState("");
@@ -183,7 +185,7 @@ export function CheckoutClient({
         <ShoppingBag className="w-16 h-16 text-slate-300 mx-auto mb-4" />
         <h2 className="text-2xl font-bold text-slate-900 mb-2">Your cart is empty</h2>
         <p className="text-sm text-slate-500 mb-6">You have no items in your cart to checkout.</p>
-        <Link href={`/store/${storeSlug}/products`}>
+        <Link href={href("/products")}>
           <Button>Return to Store</Button>
         </Link>
       </div>
@@ -194,7 +196,7 @@ export function CheckoutClient({
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
       <div className="mb-8">
         <Link
-          href={`/store/${storeSlug}/products`}
+          href={href("/products")}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" /> Return to shopping

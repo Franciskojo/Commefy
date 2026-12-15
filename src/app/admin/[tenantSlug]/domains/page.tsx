@@ -1,6 +1,7 @@
 import React from "react";
 import { platformCollection } from "@/lib/db/collections";
 import { getTenantBySlug } from "@/lib/tenant/resolve";
+import { getStorePublicUrl } from "@/lib/tenant/urls.server";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -89,13 +90,23 @@ export default async function TenantAdminDomainsPage({
 
   const customDomainsCol = await platformCollection("customDomains");
   const domains = await customDomainsCol.find({ tenantId: tenant._id }).toArray();
+  const defaultStoreUrl = getStorePublicUrl(tenantSlug);
 
   return (
     <div className="max-w-4xl space-y-8">
       <div>
         <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Custom Domains</h1>
         <p className="text-sm text-slate-500 mt-1">
-          Connect your custom domain name (e.g. <code>www.yourstore.com</code>) to your Commefy storefront.
+          Connect your custom domain name (e.g. <code>www.yourstore.com</code>) or share your store subdomain{" "}
+          <a
+            href={defaultStoreUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-indigo-600 hover:underline"
+          >
+            {defaultStoreUrl}
+          </a>
+          .
         </p>
       </div>
 
@@ -137,7 +148,16 @@ export default async function TenantAdminDomainsPage({
         <CardContent className="space-y-4">
           {domains.length === 0 ? (
             <div className="text-center py-8 text-slate-500 text-sm">
-              No custom domains added yet. Your store is reachable at <code>/store/{tenantSlug}</code>.
+              No custom domains added yet. Your store is reachable at{" "}
+              <a
+                href={defaultStoreUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-indigo-600 hover:underline"
+              >
+                {defaultStoreUrl}
+              </a>
+              .
             </div>
           ) : (
             domains.map((dom) => (

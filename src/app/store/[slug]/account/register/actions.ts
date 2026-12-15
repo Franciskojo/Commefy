@@ -8,7 +8,9 @@ import { setFlashAlert } from "@/lib/flash";
 import { assertRateLimit } from "@/lib/security/ratelimit";
 import { getServerActionClientIp } from "@/lib/security/api-guard";
 import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { storeHref } from "@/lib/tenant/urls";
+import { getStorefrontBasePathFromHost } from "@/lib/tenant/urls.server";
 
 export async function customerRegisterAction(_prevState: unknown, formData: FormData): Promise<{ error?: string }> {
   const slug = (formData.get("slug") as string)?.trim();
@@ -63,5 +65,7 @@ export async function customerRegisterAction(_prevState: unknown, formData: Form
     return { error: pub.body.message };
   }
 
-  redirect(`/store/${slug}/account`);
+  const headerList = await headers();
+  const basePath = getStorefrontBasePathFromHost(headerList.get("host"), slug);
+  redirect(storeHref(basePath, "/account"));
 }

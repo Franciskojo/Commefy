@@ -57,7 +57,26 @@ export function proxy(request: NextRequest) {
   let response: NextResponse;
 
   // Only rewrite if it's NOT a reserved path and NOT the root platform domain
-  if (!isReservedPath && !isRootPlatformHost) {
+  if (!isRootPlatformHost && (url.pathname === "/store" || url.pathname.startsWith("/store/"))) {
+    if (hostNoPort.endsWith(`.${rootApex}`)) {
+      const subdomain = hostNoPort.slice(0, hostNoPort.length - rootApex.length - 1);
+      const slugPrefix = `/store/${subdomain}`;
+      if (
+        subdomain &&
+        !subdomain.includes(".") &&
+        (url.pathname === slugPrefix || url.pathname.startsWith(`${slugPrefix}/`))
+      ) {
+        const stripped = url.pathname.slice(slugPrefix.length) || "/";
+        const cleanUrl = url.clone();
+        cleanUrl.pathname = stripped;
+        response = NextResponse.redirect(cleanUrl, 308);
+      } else {
+        response = new NextResponse("Not Found", { status: 404 });
+      }
+    } else {
+      response = new NextResponse("Not Found", { status: 404 });
+    }
+  } else if (!isReservedPath && !isRootPlatformHost) {
     if (hostNoPort.endsWith(`.${rootApex}`)) {
       const subdomain = hostNoPort.slice(0, hostNoPort.length - rootApex.length - 1);
       if (subdomain && !subdomain.includes(".")) {

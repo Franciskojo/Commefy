@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { formatMoney } from "@/lib/money";
 import { useCart } from "./CartContext";
+import { useStorefrontUrl } from "./StorefrontContext";
 import { ShoppingBag, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
@@ -31,6 +32,7 @@ export interface ProductCardProps {
 
 export function ProductCard({ storeSlug, currency, product }: ProductCardProps) {
   const { addItem } = useCart();
+  const { href } = useStorefrontUrl();
   const primaryImage = product.images?.[0]?.url;
   const firstVariant = product.variants[0];
 
@@ -55,7 +57,7 @@ export function ProductCard({ storeSlug, currency, product }: ProductCardProps) 
   return (
     <div className="group relative bg-white rounded-2xl border border-slate-100 overflow-hidden shadow-xs hover:shadow-xl hover:border-slate-200 transition-all duration-300 flex flex-col">
       {/* Product Image */}
-      <Link href={`/store/${storeSlug}/products/${product.slug}`} className="block relative aspect-square bg-slate-100 overflow-hidden">
+      <Link href={href(`/products/${product.slug}`)} className="block relative aspect-square bg-slate-100 overflow-hidden">
         {primaryImage ? (
           <img
             src={primaryImage}
@@ -94,7 +96,7 @@ export function ProductCard({ storeSlug, currency, product }: ProductCardProps) 
               {product.brand}
             </p>
           )}
-          <Link href={`/store/${storeSlug}/products/${product.slug}`}>
+          <Link href={href(`/products/${product.slug}`)}>
             <h3 className="font-semibold text-slate-900 text-base group-hover:text-indigo-600 transition-colors line-clamp-2">
               {product.name}
             </h3>

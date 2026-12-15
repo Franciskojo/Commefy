@@ -1,6 +1,7 @@
 import React from "react";
 import { redirect } from "next/navigation";
 import { getTenantBySlug } from "@/lib/tenant/resolve";
+import { getStorePublicUrl } from "@/lib/tenant/urls.server";
 import { tenantDb } from "@/lib/db/scoped";
 import { requireTenantStaff } from "@/lib/auth/context";
 import { AdminForbiddenCard } from "@/components/admin/AdminForbiddenCard";
@@ -205,7 +206,8 @@ export default async function TenantAdminSettingsPage({
             <div>
               <CardTitle className="text-lg">Policies & About Story</CardTitle>
               <p className="text-xs text-slate-500">
-                Custom copy automatically published to /store/{tenantSlug}/about and /store/{tenantSlug}/policies/*.
+                Custom copy automatically published to {getStorePublicUrl(tenantSlug, "/about")} and{" "}
+                {getStorePublicUrl(tenantSlug, "/policies/*")}.
               </p>
             </div>
           </CardHeader>

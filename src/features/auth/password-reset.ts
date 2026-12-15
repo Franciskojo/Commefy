@@ -8,6 +8,7 @@ import { randomToken, sha256Hex } from "@/lib/security/crypto";
 import { assertRateLimit } from "@/lib/security/ratelimit";
 import { sendEmail } from "@/lib/email/service";
 import { recordAudit } from "@/lib/audit";
+import { storeHref } from "@/lib/tenant/urls";
 import { Errors } from "@/lib/errors";
 
 const RESET_TOKEN_TTL_MS = 30 * 60 * 1000; // 30 minutes
@@ -174,6 +175,7 @@ export async function requestCustomerPasswordReset(params: {
   storeName: string;
   email: string;
   baseUrl: string;
+  basePath?: string;
   ip?: string;
 }): Promise<{ sent: boolean }> {
   const email = params.email.toLowerCase().trim();
@@ -216,7 +218,8 @@ export async function requestCustomerPasswordReset(params: {
   });
 
   const cleanBase = params.baseUrl.replace(/\/$/, "");
-  const resetUrl = `${cleanBase}/store/${params.storeSlug}/account/reset-password?token=${encodeURIComponent(rawToken)}`;
+  const resolvedBase = params.basePath ?? `/store/${params.storeSlug}`;
+  const resetUrl = `${cleanBase}${storeHref(resolvedBase, "/account/reset-password")}?token=${encodeURIComponent(rawToken)}`;
 
   await sendEmail({
     to: customer.email,

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { listAllTenants } from "@/features/platform/service";
+import { getStorePublicUrl } from "@/lib/tenant/urls.server";
 import { requirePlatformStaff } from "@/lib/auth/context";
 import { toggleTenantStatusAction } from "./actions";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
@@ -159,14 +160,15 @@ export default async function PlatformTenantsPage({
                             <ExternalLink className="w-4 h-4" />
                           </Link>
 
-                          <Link
-                            href={`/store/${t.slug}`}
+                          <a
+                            href={getStorePublicUrl(t.slug)}
                             target="_blank"
+                            rel="noopener noreferrer"
                             className="p-1.5 text-slate-500 hover:text-indigo-600 rounded-lg hover:bg-slate-100 transition-colors"
                             title="Visit Public Storefront"
                           >
                             <Building2 className="w-4 h-4" />
-                          </Link>
+                          </a>
 
                           {isSuspended ? (
                             <SweetForm
