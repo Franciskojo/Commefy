@@ -71,7 +71,7 @@ export function NewProductForm({ tenantSlug }: Props) {
               name="description"
               required
               rows={4}
-              className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
               placeholder="Detailed description of features, materials, and specs..."
             />
           </div>

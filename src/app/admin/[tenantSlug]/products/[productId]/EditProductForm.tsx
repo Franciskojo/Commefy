@@ -131,7 +131,7 @@ export function EditProductForm({ tenantSlug, currency, product }: EditProductFo
                 required
                 rows={4}
                 defaultValue={product.description}
-                className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-colors"
               />
             </div>
 
