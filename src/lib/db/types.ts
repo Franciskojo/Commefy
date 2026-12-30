@@ -270,6 +270,18 @@ export interface DevEmailDoc {
 
 // ───────────────────────────── Tenant-owned ─────────────────────────────
 
+export type HeroCtaTarget = "products" | "about" | "contact";
+
+export interface HeroSettings {
+  badge?: string;
+  headline?: string;
+  subtitle?: string;
+  ctaLabel?: string;
+  ctaTarget?: HeroCtaTarget;
+  showWhatsAppCta?: boolean;
+  showTrustStrip?: boolean;
+}
+
 export interface StoreSettingsDoc extends Timestamps, TenantOwned {
   _id: ObjectId;
   storeName: string;
@@ -277,10 +289,16 @@ export interface StoreSettingsDoc extends Timestamps, TenantOwned {
   currency: CurrencyCode;
   locale: string;
   branding: { primaryColor: string; accentColor: string; logoUrl?: string; heroImageUrl?: string };
+  hero?: HeroSettings;
   contact: { email?: string; phone?: string; whatsapp?: string; address?: string };
   policies: { about: string; privacy: string; terms: string; shippingReturns: string };
   seo: { title?: string; description?: string };
-  checkout: { allowGuest: boolean; reservationMinutes: number };
+  checkout: {
+    allowGuest: boolean;
+    reservationMinutes: number;
+    allowCashOnDelivery?: boolean;
+    codInstructions?: string;
+  };
   inventory: { allowBackorders: boolean; lowStockThreshold: number };
   shipping: { zones: ShippingZone[] };
   tax: { pricesIncludeTax: boolean; rules: TaxRule[] };
@@ -312,6 +330,8 @@ export interface TaxRule {
 }
 
 export type PaymentProviderName = "mock" | "paystack" | "stripe";
+export type CheckoutPaymentMethod = "online" | "cod";
+export type OrderPaymentProvider = PaymentProviderName | "cod";
 
 export interface PaystackSubaccountInfo {
   subaccountCode: string; // e.g. ACCT_xxxxxxxxx
@@ -507,7 +527,13 @@ export interface OrderDoc extends Timestamps, TenantOwned {
   shippingAddress: Address;
   shippingMethod: { id: string; name: string; amount: number };
   taxLines: { name: string; rateBps: number; amount: number }[];
-  payment: { provider: PaymentProviderName; status: PaymentStatus; reference?: string; mode: "test" | "live" };
+  payment: {
+    provider: OrderPaymentProvider;
+    method?: CheckoutPaymentMethod;
+    status: PaymentStatus;
+    reference?: string;
+    mode: "test" | "live";
+  };
   reservation: { status: "held" | "committed" | "released"; expiresAt: Date };
   accessTokenHash: string;
   statusHistory: { from: OrderStatus | null; to: OrderStatus; at: Date; actor: string; reason?: string }[];
@@ -523,7 +549,7 @@ export type PaymentStatus = "pending" | "succeeded" | "failed" | "cancelled" | "
 export interface PaymentDoc extends Timestamps, TenantOwned {
   _id: ObjectId;
   orderId: ObjectId;
-  provider: PaymentProviderName;
+  provider: OrderPaymentProvider;
   mode: "test" | "live";
   reference: string;
   providerTransactionId?: string;

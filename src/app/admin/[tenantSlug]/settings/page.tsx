@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { updateSettingsAction } from "./actions";
 import { Save, Mail, FileText, Palette } from "lucide-react";
 import { SweetForm } from "@/components/ui/sweet-form";
+import { HeroEditorCard } from "@/components/admin/HeroEditorCard";
+import { ImageUploader } from "@/components/admin/ImageUploader";
 
 export default async function TenantAdminSettingsPage({
   params,
@@ -45,7 +47,7 @@ export default async function TenantAdminSettingsPage({
       <SweetForm
         action={updateSettingsAction}
         successTitle="Settings Updated!"
-        successText="Your store branding, currency, WhatsApp number, and policies are now live."
+        successText="Your store branding, hero section, currency, WhatsApp number, and policies are now live."
         errorTitle="Could Not Save Settings"
         className="space-y-8"
       >
@@ -137,17 +139,49 @@ export default async function TenantAdminSettingsPage({
               </div>
             </div>
 
-            <Input
-              label="Logo Image URL"
-              name="logoUrl"
-              defaultValue={settings?.branding?.logoUrl || ""}
-              placeholder="https://example.com/logo.png"
-              helperText="Direct image URL for your header brand emblem."
-            />
+            <div>
+              <input type="hidden" name="logoSectionPresent" value="1" />
+              <label className="block text-sm font-medium text-slate-700 mb-2">
+                Store Logo
+              </label>
+              <ImageUploader
+                tenantSlug={tenantSlug}
+                fieldName="logoImage"
+                maxImages={1}
+                itemLabel="store logo"
+                badgeLabel="Logo"
+                previewFit="contain"
+                initialImages={
+                  settings?.branding?.logoUrl
+                    ? [
+                        {
+                          url: settings.branding.logoUrl,
+                          mediaId: "",
+                          alt: `${settings?.storeName || tenant.name} logo`,
+                        },
+                      ]
+                    : []
+                }
+              />
+              <p className="mt-1.5 text-xs text-slate-500">
+                Upload your brand logo (PNG, WebP, JPEG, or GIF). Shown in your storefront header.
+              </p>
+            </div>
           </CardContent>
         </Card>
 
-        {/* 2. Contact Information */}
+        {/* 2. Storefront Hero Section */}
+        <HeroEditorCard
+          tenantSlug={tenantSlug}
+          storeName={settings?.storeName || tenant.name}
+          tagline={settings?.tagline}
+          primaryColor={settings?.branding?.primaryColor || "#4f46e5"}
+          accentColor={settings?.branding?.accentColor || "#06b6d4"}
+          initialHero={settings?.hero}
+          initialHeroImageUrl={settings?.branding?.heroImageUrl}
+        />
+
+        {/* 3. Contact Information */}
         <Card className="shadow-sm border-slate-200">
           <CardHeader className="flex flex-row items-center gap-3 border-b border-slate-100 bg-slate-50/50 pb-4">
             <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
@@ -197,7 +231,7 @@ export default async function TenantAdminSettingsPage({
           </CardContent>
         </Card>
 
-        {/* 3. Policies & About Story */}
+        {/* 4. Policies & About Story */}
         <Card className="shadow-sm border-slate-200">
           <CardHeader className="flex flex-row items-center gap-3 border-b border-slate-100 bg-slate-50/50 pb-4">
             <div className="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">

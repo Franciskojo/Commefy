@@ -55,5 +55,19 @@ describe("WhatsApp Commerce Deep-Link Builders", () => {
     expect(receiptUrl).toContain("https://wa.me/2348011112222?text=");
     expect(decodeURIComponent(receiptUrl!)).toContain("Order #1042");
     expect(decodeURIComponent(receiptUrl!)).toContain("Paid ✅");
+
+    const codReceiptUrl = buildOrderReceiptWhatsAppUrl({
+      whatsappPhone: "+233241112222",
+      storeName: "Accra Finds",
+      orderNumber: 2051,
+      customerName: "Kofi Mensah",
+      formattedTotal: "GH₵350.00",
+      isPaid: false,
+      isCod: true,
+      itemCount: 2,
+    });
+    expect(codReceiptUrl).toContain("https://wa.me/233241112222?text=");
+    expect(decodeURIComponent(codReceiptUrl!)).toContain("Order #2051");
+    expect(decodeURIComponent(codReceiptUrl!)).toContain("Payment on Delivery 🚚");
   });
 });

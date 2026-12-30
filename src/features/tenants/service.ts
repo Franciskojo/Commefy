@@ -13,7 +13,8 @@ import { setSessionCookie, USER_SESSION_COOKIE } from "@/lib/auth/cookies";
 import { randomToken } from "@/lib/security/crypto";
 import { sendEmail } from "@/lib/email/service";
 import { getStorePublicUrl } from "@/lib/tenant/urls.server";
-import type { TenantDoc, UserDoc, StoreSettingsDoc, SubscriptionDoc } from "@/lib/db/types";
+import { normalizeHeroInput } from "@/lib/tenant/hero";
+import type { TenantDoc, UserDoc, StoreSettingsDoc, SubscriptionDoc, HeroSettings } from "@/lib/db/types";
 import type { CurrencyCode } from "@/lib/money";
 
 export interface RegisterTenantInput {
@@ -246,6 +247,7 @@ export async function updateStoreBranding(params: {
   accentColor?: string;
   logoUrl?: string;
   heroImageUrl?: string;
+  hero?: HeroSettings;
   contact?: {
     email?: string;
     phone?: string;
@@ -290,6 +292,17 @@ export async function updateStoreBranding(params: {
     } else {
       updates["branding.heroImageUrl"] = "";
     }
+  }
+
+  if (params.hero) {
+    const hero = normalizeHeroInput(params.hero);
+    if (hero.badge !== undefined) updates["hero.badge"] = hero.badge;
+    if (hero.headline !== undefined) updates["hero.headline"] = hero.headline;
+    if (hero.subtitle !== undefined) updates["hero.subtitle"] = hero.subtitle;
+    if (hero.ctaLabel !== undefined) updates["hero.ctaLabel"] = hero.ctaLabel;
+    if (hero.ctaTarget !== undefined) updates["hero.ctaTarget"] = hero.ctaTarget;
+    if (hero.showWhatsAppCta !== undefined) updates["hero.showWhatsAppCta"] = hero.showWhatsAppCta;
+    if (hero.showTrustStrip !== undefined) updates["hero.showTrustStrip"] = hero.showTrustStrip;
   }
 
   if (params.contact) {

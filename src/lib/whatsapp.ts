@@ -71,12 +71,17 @@ export function buildOrderReceiptWhatsAppUrl(params: {
   customerName: string;
   formattedTotal: string;
   isPaid: boolean;
+  isCod?: boolean;
   itemCount: number;
 }): string | null {
   const digits = normalizeWhatsAppPhone(params.whatsappPhone);
   if (!digits) return null;
 
-  const paymentBadge = params.isPaid ? "Paid ✅" : "Pending Payment";
+  const paymentBadge = params.isPaid
+    ? "Paid ✅"
+    : params.isCod
+      ? "Payment on Delivery 🚚"
+      : "Pending Payment";
   const lines = [
     `Hello ${params.storeName}! 👋`,
     `I just placed *Order #${params.orderNumber}* on your store.`,

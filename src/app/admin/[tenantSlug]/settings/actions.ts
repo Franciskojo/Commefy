@@ -1,8 +1,11 @@
 "use server";
 
+import { ObjectId } from "mongodb";
 import { platformCollection } from "@/lib/db/collections";
 import { requireTenantStaff } from "@/lib/auth/context";
 import { updateStoreBranding } from "@/features/tenants/service";
+import { HERO_CTA_TARGETS } from "@/lib/tenant/hero";
+import type { HeroCtaTarget, HeroSettings } from "@/lib/db/types";
 import { toPublicError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 
@@ -24,7 +27,56 @@ export async function updateSettingsAction(formData: FormData) {
       : undefined;
     const primaryColor = formData.get("primaryColor") as string;
     const accentColor = formData.get("accentColor") as string;
-    const logoUrl = formData.get("logoUrl") as string;
+
+    let logoUrl: string | undefined;
+    if (formData.get("logoSectionPresent") === "1") {
+      const rawLogoUrl = formData.get("logoImage[0][url]") as string | null;
+      const logoMediaIdStr = formData.get("logoImage[0][mediaId]") as string | null;
+
+      if (rawLogoUrl?.startsWith("media:") && logoMediaIdStr && ObjectId.isValid(logoMediaIdStr)) {
+        const { tenantDb } = await import("@/lib/db/scoped");
+        const db = await tenantDb(tenant._id);
+        const mediaDoc = await db.media.findOne({ _id: new ObjectId(logoMediaIdStr) });
+        logoUrl = mediaDoc?.url || "";
+      } else {
+        logoUrl = rawLogoUrl?.trim() || "";
+      }
+    } else {
+      logoUrl = (formData.get("logoUrl") as string | null) ?? undefined;
+    }
+
+    let heroImageUrl: string | undefined;
+    let hero: HeroSettings | undefined;
+    if (formData.get("heroSectionPresent") === "1") {
+      const rawHeroImageUrl = formData.get("heroImage[0][url]") as string | null;
+      const heroMediaIdStr = formData.get("heroImage[0][mediaId]") as string | null;
+
+      if (rawHeroImageUrl?.startsWith("media:") && heroMediaIdStr && ObjectId.isValid(heroMediaIdStr)) {
+        const { tenantDb } = await import("@/lib/db/scoped");
+        const db = await tenantDb(tenant._id);
+        const mediaDoc = await db.media.findOne({ _id: new ObjectId(heroMediaIdStr) });
+        heroImageUrl = mediaDoc?.url || "";
+      } else {
+        heroImageUrl = rawHeroImageUrl?.trim() || "";
+      }
+
+      const ctaTargetRaw = formData.get("heroCtaTarget") as string | null;
+      const ctaTarget: HeroCtaTarget = (HERO_CTA_TARGETS as readonly string[]).includes(
+        ctaTargetRaw || "",
+      )
+        ? (ctaTargetRaw as HeroCtaTarget)
+        : "products";
+
+      hero = {
+        badge: (formData.get("heroBadge") as string | null) ?? "",
+        headline: (formData.get("heroHeadline") as string | null) ?? "",
+        subtitle: (formData.get("heroSubtitle") as string | null) ?? "",
+        ctaLabel: (formData.get("heroCtaLabel") as string | null) ?? "",
+        ctaTarget,
+        showWhatsAppCta: formData.get("heroShowWhatsAppCta") === "on",
+        showTrustStrip: formData.get("heroShowTrustStrip") === "on",
+      };
+    }
 
     const contactEmail = formData.get("contactEmail") as string | null;
     const contactPhone = formData.get("contactPhone") as string | null;
@@ -44,7 +96,9 @@ export async function updateSettingsAction(formData: FormData) {
       currency,
       primaryColor,
       accentColor,
-      logoUrl: logoUrl || undefined,
+      logoUrl,
+      heroImageUrl,
+      hero,
       contact: {
         email: contactEmail ?? undefined,
         phone: contactPhone ?? undefined,
@@ -60,7 +114,7 @@ export async function updateSettingsAction(formData: FormData) {
     });
 
     revalidatePath(`/admin/${tenantSlug}/settings`);
-    revalidatePath(`/store/${tenantSlug}`);
+    revalidatePath(`/store/${tenantSlug}`, "layout");
     revalidatePath(`/store/${tenantSlug}/about`);
     revalidatePath(`/store/${tenantSlug}/contact`);
     revalidatePath(`/store/${tenantSlug}/policies/privacy`);

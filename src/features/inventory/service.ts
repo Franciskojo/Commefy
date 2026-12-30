@@ -153,6 +153,46 @@ export async function commitInventory(
 }
 
 /**
+ * Restock previously committed inventory (e.g. when cancelling an uncollected COD order).
+ */
+export async function restockInventory(
+  session: ClientSession,
+  tenantId: ObjectId,
+  items: ReservationItem[],
+  orderId?: ObjectId,
+  actorUserId?: ObjectId,
+): Promise<void> {
+  const db = await tenantDb(tenantId);
+
+  for (const item of items) {
+    if (item.quantity <= 0) continue;
+
+    await db.inventory.updateOne(
+      { variantId: item.variantId },
+      {
+        $inc: { onHand: item.quantity },
+        $set: { updatedAt: new Date() },
+      },
+      { session },
+    );
+
+    await db.stockMovements.insertOne(
+      {
+        productId: item.productId,
+        variantId: item.variantId,
+        reason: "refund_restock",
+        deltaOnHand: item.quantity,
+        deltaReserved: 0,
+        orderId,
+        actorUserId,
+        createdAt: new Date(),
+      },
+      { session },
+    );
+  }
+}
+
+/**
  * Manual inventory adjustment with full audit trail.
  */
 export async function adjustInventory(params: {

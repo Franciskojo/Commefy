@@ -245,3 +245,50 @@ export async function savePaymentConfigAction(
     return { error: pub.body.message };
   }
 }
+
+export async function saveCodSettingsAction(formData: FormData): Promise<SavePaymentConfigState> {
+  const tenantSlug = formData.get("tenantSlug") as string;
+  const tenantsCol = await platformCollection("tenants");
+  const tenant = await tenantsCol.findOne({ slug: tenantSlug });
+  if (!tenant) return { error: "Tenant not found" };
+
+  try {
+    const staff = await requireTenantStaff(tenant._id, "store:update");
+    const allowCashOnDelivery = formData.get("allowCashOnDelivery") === "on";
+    const rawInstructions = (formData.get("codInstructions") as string | null) ?? "";
+    const codInstructions = rawInstructions.trim().slice(0, 300);
+
+    const rawSettings = await rawTenantCollection("storeSettings");
+    await rawSettings.updateOne(
+      { tenantId: tenant._id },
+      {
+        $set: {
+          "checkout.allowCashOnDelivery": allowCashOnDelivery,
+          "checkout.codInstructions": codInstructions,
+          updatedAt: new Date(),
+        },
+      },
+    );
+
+    await recordAudit({
+      tenantId: tenant._id,
+      category: "admin",
+      action: "payment.cod_settings_updated",
+      outcome: "success",
+      actor: { type: "user", id: staff.user._id.toHexString(), email: staff.user.email },
+      metadata: { allowCashOnDelivery, hasInstructions: Boolean(codInstructions) },
+    });
+
+    revalidatePath(`/admin/${tenantSlug}/payments`);
+    revalidatePath(`/store/${tenantSlug}/checkout`);
+    return {
+      success: true,
+      message: allowCashOnDelivery
+        ? "Payment on Delivery is enabled on your checkout."
+        : "Payment on Delivery has been disabled.",
+    };
+  } catch (err) {
+    const pub = toPublicError(err);
+    return { error: pub.body.message };
+  }
+}

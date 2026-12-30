@@ -3,6 +3,7 @@ import Link from "next/link";
 import { resolveStorefrontTenant } from "@/lib/tenant/resolve";
 import { storeHref } from "@/lib/tenant/urls";
 import { getStorefrontBasePath } from "@/lib/tenant/urls.server";
+import { resolveHeroContent } from "@/lib/tenant/hero";
 import { listProducts, listCategories } from "@/features/products/service";
 import { tenantDb } from "@/lib/db/scoped";
 import { formatMoney } from "@/lib/money";
@@ -28,6 +29,11 @@ export default async function StorefrontHomePage({
   const primaryColor = settings?.branding?.primaryColor || "#4f46e5";
   const accentColor = settings?.branding?.accentColor || "#06b6d4";
   const storeName = settings?.storeName || tenant.name;
+  const hero = resolveHeroContent({
+    storeName,
+    tagline: settings?.tagline,
+    hero: settings?.hero,
+  });
   const heroImageUrl = safeImageUrl(settings?.branding?.heroImageUrl);
   const whatsappDigits = normalizeWhatsAppPhone(settings?.contact?.whatsapp);
   const whatsappUrl = whatsappDigits
@@ -78,29 +84,28 @@ export default async function StorefrontHomePage({
                 className="w-2 h-2 rounded-full shrink-0"
                 style={{ backgroundColor: accentColor }}
               />
-              <span>Official Storefront</span>
+              <span>{hero.badge}</span>
             </div>
 
             <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-[1.08] break-words">
-              {storeName}
+              {hero.headline}
             </h1>
 
             <p className="text-base sm:text-lg text-slate-300 font-normal leading-relaxed max-w-xl mx-auto lg:mx-0">
-              {settings?.tagline ||
-                "Discover curated products crafted with quality materials, transparent pricing, and fast local delivery."}
+              {hero.subtitle}
             </p>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center lg:justify-start gap-3 pt-2">
               <Link
-                href={storeHref(basePath, "/products")}
+                href={storeHref(basePath, hero.ctaPath)}
                 className="inline-flex items-center justify-center gap-2 min-h-[48px] px-7 py-3.5 rounded-xl text-white font-bold text-sm sm:text-base shadow-lg hover:brightness-110 transition-all cursor-pointer"
                 style={{ backgroundColor: primaryColor }}
               >
-                Shop Collection
+                {hero.ctaLabel}
                 <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5" />
               </Link>
 
-              {whatsappUrl && (
+              {hero.showWhatsAppCta && whatsappUrl && (
                 <a
                   href={whatsappUrl}
                   target="_blank"
@@ -114,22 +119,24 @@ export default async function StorefrontHomePage({
             </div>
 
             {/* Trust Strip */}
-            <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2 text-xs text-slate-400">
-              <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                Verified Merchant
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Truck className="w-4 h-4 text-sky-400 shrink-0" />
-                Tracked Delivery
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
-                {productsToShow.length > 0
-                  ? `${productsToShow.length}+ Curated Item${productsToShow.length === 1 ? "" : "s"}`
-                  : "Fresh Arrivals"}
-              </span>
-            </div>
+            {hero.showTrustStrip && (
+              <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2 text-xs text-slate-400">
+                <span className="inline-flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                  Verified Merchant
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Truck className="w-4 h-4 text-sky-400 shrink-0" />
+                  Tracked Delivery
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
+                  {productsToShow.length > 0
+                    ? `${productsToShow.length}+ Curated Item${productsToShow.length === 1 ? "" : "s"}`
+                    : "Fresh Arrivals"}
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Hero Visual: Tier 1 Custom Hero Image -> Tier 2 Featured Product Spotlight -> Tier 3 Clean Store Card */}

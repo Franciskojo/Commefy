@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState, useCallback } from "react";
+import React, { useRef, useState, useCallback, useEffect } from "react";
 import { X, UploadCloud, Loader2, ImageIcon } from "lucide-react";
 import { swal } from "@/components/ui/sweet-alert";
 
@@ -18,6 +18,14 @@ interface ImageUploaderProps {
   fieldName?: string;
   maxImages?: number;
   initialImages?: UploadedImage[];
+  /** Human-readable label for upload messages; defaults to "product image" */
+  itemLabel?: string;
+  /** Optional badge label on the first uploaded image */
+  badgeLabel?: string;
+  /** Image fit mode inside the preview frame; defaults to "cover" */
+  previewFit?: "cover" | "contain";
+  /** Called after images are uploaded or removed */
+  onChange?: (images: UploadedImage[]) => void;
 }
 
 export function ImageUploader({
@@ -25,12 +33,30 @@ export function ImageUploader({
   fieldName = "images",
   maxImages = 5,
   initialImages = [],
+  itemLabel = "product image",
+  badgeLabel,
+  previewFit = "cover",
+  onChange,
 }: ImageUploaderProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const onChangeRef = useRef(onChange);
+  const didMountRef = useRef(false);
   const [images, setImages] = useState<UploadedImage[]>(initialImages);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
+    onChangeRef.current?.(images);
+  }, [images]);
 
   const uploadFiles = useCallback(
     async (files: FileList | File[]) => {
@@ -94,8 +120,8 @@ export function ImageUploader({
         swal.success(
           "Image Uploaded!",
           data.files.length === 1
-            ? "Product image uploaded and ready."
-            : `${data.files.length} product images uploaded and ready.`,
+            ? `${itemLabel.charAt(0).toUpperCase()}${itemLabel.slice(1)} uploaded and ready.`
+            : `${data.files.length} ${itemLabel}s uploaded and ready.`,
           1800,
         );
       } catch (err: unknown) {
@@ -117,7 +143,7 @@ export function ImageUploader({
         if (inputRef.current) inputRef.current.value = "";
       }
     },
-    [images.length, maxImages, tenantSlug],
+    [images.length, itemLabel, maxImages, tenantSlug],
   );
 
   const removeImage = useCallback((idx: number) => {
@@ -180,13 +206,13 @@ export function ImageUploader({
             {uploading ? "Uploading…" : "Drop images here or click to browse"}
           </p>
           <p className="text-xs text-slate-400">
-            JPEG, PNG, WebP, GIF · max {maxImages} images
+            JPEG, PNG, WebP, GIF · max {maxImages} {maxImages === 1 ? "image" : "images"}
           </p>
           <input
             ref={inputRef}
             type="file"
             accept="image/jpeg,image/png,image/webp,image/gif"
-            multiple
+            multiple={maxImages > 1}
             className="sr-only"
             onChange={(e) => {
               if (e.target.files?.length) uploadFiles(e.target.files);
@@ -204,19 +230,36 @@ export function ImageUploader({
 
       {/* Thumbnail grid */}
       {images.length > 0 && (
-        <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+        <div
+          className={
+            maxImages === 1
+              ? previewFit === "contain"
+                ? "grid grid-cols-1 max-w-[180px] gap-3"
+                : "grid grid-cols-1 max-w-sm gap-3"
+              : "grid grid-cols-3 sm:grid-cols-4 gap-3"
+          }
+        >
           {images.map((img, i) => {
             const src = img.previewUrl || img.url;
             const isLoading = !img.url && !!img.previewUrl;
 
             return (
-              <div key={i} className="relative group aspect-square rounded-lg overflow-hidden border border-slate-200 bg-slate-50">
+              <div
+                key={i}
+                className={`relative group rounded-lg overflow-hidden border border-slate-200 bg-slate-50 ${
+                  maxImages === 1 && previewFit !== "contain" ? "aspect-[4/3]" : "aspect-square"
+                }`}
+              >
                 {src ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={src}
                     alt={img.alt}
-                    className="w-full h-full object-cover"
+                    className={
+                      previewFit === "contain"
+                        ? "w-full h-full object-contain p-3"
+                        : "w-full h-full object-cover"
+                    }
                   />
                 ) : (
                   <div className="flex items-center justify-center w-full h-full">
@@ -245,7 +288,7 @@ export function ImageUploader({
                 {/* Primary badge */}
                 {i === 0 && (
                   <span className="absolute bottom-1 left-1 rounded bg-indigo-600 px-1.5 py-0.5 text-[10px] font-semibold text-white leading-none">
-                    Cover
+                    {badgeLabel ?? (maxImages === 1 ? "Banner" : "Cover")}
                   </span>
                 )}
               </div>

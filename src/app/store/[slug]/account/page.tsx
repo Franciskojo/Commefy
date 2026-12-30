@@ -146,7 +146,10 @@ export default async function CustomerAccountPage({
                       <div className="flex items-center gap-3">
                         <Badge
                           variant={
-                            order.status === "paid" || order.status === "delivered" || order.status === "shipped"
+                            order.status === "paid" ||
+                            order.status === "processing" ||
+                            order.status === "delivered" ||
+                            order.status === "shipped"
                               ? "success"
                               : order.status === "cancelled"
                               ? "danger"

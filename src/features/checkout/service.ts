@@ -4,14 +4,15 @@ import { tenantDb } from "@/lib/db/scoped";
 import { rawTenantCollection } from "@/lib/db/collections";
 import { withTransaction, nextSequence } from "@/lib/db/transaction";
 import { computeQuote, type ComputeQuoteInput } from "./pricing";
-import { reserveInventory, commitInventory, releaseInventory } from "@/features/inventory/service";
+import { reserveInventory, commitInventory, releaseInventory, restockInventory } from "@/features/inventory/service";
+import { assertValidOrderTransition } from "@/features/orders/state-machine";
 import { getTenantPaymentCredentials } from "@/lib/payments/factory";
 import { randomToken, sha256Hex } from "@/lib/security/crypto";
 import { Errors } from "@/lib/errors";
 import { recordAudit } from "@/lib/audit";
 import { sendEmail } from "@/lib/email/service";
 import { formatMoney } from "@/lib/money";
-import type { Address, OrderDoc, PaymentDoc } from "@/lib/db/types";
+import type { Address, CheckoutPaymentMethod, OrderDoc, OrderStatus, PaymentDoc } from "@/lib/db/types";
 
 export interface CreateOrderInput extends ComputeQuoteInput {
   customerEmail: string;
@@ -19,6 +20,7 @@ export interface CreateOrderInput extends ComputeQuoteInput {
   shippingAddress: Address;
   returnUrl: string;
   cancelUrl?: string;
+  paymentMethod?: CheckoutPaymentMethod;
   ip?: string;
 }
 
@@ -41,6 +43,179 @@ export async function createCheckoutOrder(input: CreateOrderInput): Promise<{
   const orderNumber = await nextSequence(`tenant:${input.tenantId.toHexString()}:orderNumber`);
 
   const reservationExpiresAt = new Date(Date.now() + reservationMinutes * 60 * 1000);
+  const paymentMethod: CheckoutPaymentMethod = input.paymentMethod === "cod" ? "cod" : "online";
+
+  if (paymentMethod === "cod") {
+    if (settings?.checkout?.allowCashOnDelivery === false) {
+      throw Errors.validation("Payment on Delivery is not enabled for this store.");
+    }
+    if (!input.shippingAddress.phone?.trim()) {
+      throw Errors.validation("A contact phone number is required for Payment on Delivery orders.");
+    }
+
+    const now = new Date();
+    const { ObjectId: MongoObjectId } = await import("mongodb");
+    const orderId = new MongoObjectId();
+    const paymentId = new MongoObjectId();
+    const codReference = `cod_${orderId.toHexString()}`;
+
+    const orderDoc: OrderDoc = {
+      _id: orderId,
+      tenantId: input.tenantId,
+      orderNumber,
+      customerId: input.customerId,
+      email: input.customerEmail.toLowerCase().trim(),
+      status: "processing",
+      currency: quote.currency,
+      items: quote.items,
+      subtotal: quote.subtotal,
+      discountTotal: quote.discountTotal,
+      shippingTotal: quote.shippingTotal,
+      taxTotal: quote.taxTotal,
+      total: quote.total,
+      refundedTotal: 0,
+      pricesIncludeTax: quote.pricesIncludeTax,
+      discount: quote.appliedDiscount
+        ? {
+            code: quote.appliedDiscount.code,
+            type: quote.appliedDiscount.type,
+            value: quote.appliedDiscount.value,
+            discountId: quote.appliedDiscount.discountId,
+          }
+        : undefined,
+      shippingAddress: input.shippingAddress,
+      shippingMethod: {
+        id: quote.selectedShippingMethod?.id || "standard",
+        name: quote.selectedShippingMethod?.name || "Standard Shipping",
+        amount: quote.shippingTotal,
+      },
+      taxLines: quote.taxLines,
+      payment: {
+        provider: "cod",
+        method: "cod",
+        status: "pending",
+        reference: codReference,
+        mode: "live",
+      },
+      reservation: {
+        status: "committed",
+        expiresAt: now,
+      },
+      accessTokenHash,
+      statusHistory: [
+        {
+          from: null,
+          to: "processing",
+          at: now,
+          actor: "customer",
+          reason: "Order placed with Payment on Delivery",
+        },
+      ],
+      notes: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const paymentDoc: PaymentDoc = {
+      _id: paymentId,
+      tenantId: input.tenantId,
+      orderId,
+      provider: "cod",
+      mode: "live",
+      reference: codReference,
+      amount: quote.total,
+      currency: quote.currency,
+      status: "pending",
+      refundedAmount: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    await withTransaction(async (session) => {
+      const reservationItems = quote.items.map((i) => ({
+        productId: i.productId,
+        variantId: i.variantId,
+        quantity: i.quantity,
+      }));
+      await reserveInventory(
+        session,
+        input.tenantId,
+        reservationItems,
+        settings?.inventory?.allowBackorders ?? false,
+        orderId,
+      );
+      await commitInventory(session, input.tenantId, reservationItems, orderId);
+
+      if (quote.appliedDiscount) {
+        await db.discounts.updateOne(
+          { _id: quote.appliedDiscount.discountId },
+          { $inc: { usageCount: 1 } },
+          { session },
+        );
+      }
+
+      const rawOrders = await rawTenantCollection("orders");
+      const rawPayments = await rawTenantCollection("payments");
+      await rawOrders.insertOne(orderDoc, { session });
+      await rawPayments.insertOne(paymentDoc, { session });
+
+      if (input.customerId) {
+        const rawCustomers = await rawTenantCollection("customers");
+        await rawCustomers.updateOne(
+          { _id: input.customerId },
+          { $inc: { ordersCount: 1 }, $set: { updatedAt: now } },
+          { session },
+        );
+      }
+    });
+
+    const storeName = settings?.storeName || "Store";
+    const itemSummary = orderDoc.items
+      .map((it) => `- ${it.name} (${it.variantTitle}) x${it.quantity}: ${formatMoney(it.lineTotal, orderDoc.currency)}`)
+      .join("\n");
+    const codNote = settings?.checkout?.codInstructions?.trim();
+
+    sendEmail({
+      to: orderDoc.email,
+      subject: `${storeName} — Order Confirmed #${orderDoc.orderNumber} (Pay on Delivery)`,
+      text: `Thank you for your order at ${storeName}!\n\nYour order #${orderDoc.orderNumber} is confirmed with Payment on Delivery.\nAmount due on delivery: ${formatMoney(orderDoc.total, orderDoc.currency)}${codNote ? `\n\nDelivery Payment Note: ${codNote}` : ""}\n\nItems:\n${itemSummary}\n\nDelivery to: ${orderDoc.shippingAddress.name}, ${orderDoc.shippingAddress.line1}, ${orderDoc.shippingAddress.city} (${orderDoc.shippingAddress.phone}).`,
+    }).catch((err) => console.error("Email send failed:", err));
+
+    if (settings?.contact?.email) {
+      sendEmail({
+        to: settings.contact.email,
+        subject: `New Pay on Delivery Order #${orderDoc.orderNumber} (${formatMoney(orderDoc.total, orderDoc.currency)})`,
+        text: `You received a new Payment on Delivery order on ${storeName}!\n\nOrder: #${orderDoc.orderNumber}\nCustomer: ${orderDoc.shippingAddress.name} (${orderDoc.email})\nPhone: ${orderDoc.shippingAddress.phone}\nAddress: ${orderDoc.shippingAddress.line1}, ${orderDoc.shippingAddress.city}, ${orderDoc.shippingAddress.country}\nAmount to collect on delivery: ${formatMoney(orderDoc.total, orderDoc.currency)}\n\nItems:\n${itemSummary}`,
+      }).catch(() => {});
+    }
+
+    await recordAudit({
+      tenantId: input.tenantId,
+      category: "commerce",
+      action: "order.created",
+      outcome: "success",
+      actor: {
+        type: input.customerId ? "customer" : "anonymous",
+        id: input.customerId?.toHexString(),
+        email: input.customerEmail,
+      },
+      target: { type: "order", id: orderId.toHexString() },
+      metadata: {
+        orderNumber,
+        total: quote.total,
+        currency: quote.currency,
+        paymentMethod: "cod",
+      },
+      ip: input.ip,
+    });
+
+    return {
+      order: orderDoc,
+      payment: paymentDoc,
+      checkoutUrl: undefined,
+      accessToken,
+    };
+  }
 
   // 3. Obtain payment credentials
   const { provider, credentials } = await getTenantPaymentCredentials(input.tenantId);
@@ -84,6 +259,7 @@ export async function createCheckoutOrder(input: CreateOrderInput): Promise<{
     taxLines: quote.taxLines,
     payment: {
       provider: provider.name as any,
+      method: "online",
       status: "pending",
       reference: initialReference,
       mode: credentials.mode,
@@ -408,6 +584,9 @@ export async function reinitializeOrderPayment(params: {
   if (!order) {
     throw Errors.notFound("Order not found");
   }
+  if (order.payment.provider === "cod") {
+    throw Errors.conflict("Payment on Delivery orders do not require online payment.");
+  }
   if (order.status !== "pending_payment") {
     throw Errors.conflict("This order is no longer awaiting payment.");
   }
@@ -462,4 +641,212 @@ export async function reinitializeOrderPayment(params: {
   );
 
   return { checkoutUrl: initRes.checkoutUrl, reference: initRes.reference };
+}
+
+export async function collectCodOrderPayment(params: {
+  tenantId: ObjectId;
+  orderId: ObjectId;
+  actorUserId: ObjectId;
+  markDelivered?: boolean;
+}): Promise<{ orderStatus: OrderStatus }> {
+  const db = await tenantDb(params.tenantId);
+  const order = await db.orders.findOne({ _id: params.orderId });
+  if (!order) {
+    throw Errors.notFound("Order not found");
+  }
+  if (order.payment.provider !== "cod") {
+    throw Errors.validation("Only Payment on Delivery orders can be marked as collected manually.");
+  }
+  if (order.status === "cancelled" || order.status === "refunded") {
+    throw Errors.conflict("Cannot collect payment on a cancelled or refunded order.");
+  }
+  if (order.payment.status === "succeeded") {
+    return { orderStatus: order.status };
+  }
+
+  const nextStatus: OrderStatus = params.markDelivered === false ? "paid" : "delivered";
+  const now = new Date();
+
+  await withTransaction(async (session) => {
+    const rawOrders = await rawTenantCollection("orders");
+    const rawPayments = await rawTenantCollection("payments");
+
+    await rawPayments.updateOne(
+      { tenantId: params.tenantId, orderId: order._id, provider: "cod" },
+      {
+        $set: {
+          status: "succeeded",
+          verifiedAt: now,
+          updatedAt: now,
+        },
+      },
+      { session },
+    );
+
+    await rawOrders.updateOne(
+      { tenantId: params.tenantId, _id: order._id },
+      {
+        $set: {
+          status: nextStatus,
+          paidAt: now,
+          "payment.status": "succeeded",
+          updatedAt: now,
+        },
+        $push: {
+          statusHistory: {
+            from: order.status,
+            to: nextStatus,
+            at: now,
+            actor: `staff:${params.actorUserId.toHexString()}`,
+            reason:
+              nextStatus === "delivered"
+                ? "Cash / Mobile Money collected on delivery"
+                : "Cash / Mobile Money payment collected",
+          },
+        } as any,
+      },
+      { session },
+    );
+
+    if (order.customerId) {
+      const rawCustomers = await rawTenantCollection("customers");
+      await rawCustomers.updateOne(
+        { _id: order.customerId },
+        { $inc: { totalSpent: order.total }, $set: { updatedAt: now } },
+        { session },
+      );
+    }
+  });
+
+  await recordAudit({
+    tenantId: params.tenantId,
+    category: "commerce",
+    action: "order.cod_payment_collected",
+    outcome: "success",
+    actor: { type: "user", id: params.actorUserId.toHexString() },
+    target: { type: "order", id: order._id.toHexString() },
+    metadata: {
+      orderNumber: order.orderNumber,
+      total: order.total,
+      currency: order.currency,
+      nextStatus,
+    },
+  });
+
+  return { orderStatus: nextStatus };
+}
+
+export async function updateMerchantOrderStatus(params: {
+  tenantId: ObjectId;
+  orderId: ObjectId;
+  actorUserId: ObjectId;
+  nextStatus: "shipped" | "delivered" | "cancelled";
+  reason?: string;
+}): Promise<{ orderStatus: OrderStatus }> {
+  const db = await tenantDb(params.tenantId);
+  const order = await db.orders.findOne({ _id: params.orderId });
+  if (!order) {
+    throw Errors.notFound("Order not found");
+  }
+
+  if (order.status === params.nextStatus) {
+    return { orderStatus: order.status };
+  }
+
+  try {
+    assertValidOrderTransition(order.status, params.nextStatus);
+  } catch (err) {
+    throw Errors.conflict(
+      err instanceof Error ? err.message : "Invalid order status transition.",
+    );
+  }
+
+  const now = new Date();
+  await withTransaction(async (session) => {
+    const rawOrders = await rawTenantCollection("orders");
+    const rawPayments = await rawTenantCollection("payments");
+
+    const setUpdates: Record<string, unknown> = {
+      status: params.nextStatus,
+      updatedAt: now,
+    };
+
+    if (params.nextStatus === "cancelled") {
+      setUpdates.cancelledAt = now;
+      if (params.reason) setUpdates.cancelReason = params.reason;
+
+      if (order.reservation.status === "held") {
+        await releaseInventory(
+          session,
+          params.tenantId,
+          order.items.map((i) => ({
+            productId: i.productId,
+            variantId: i.variantId,
+            quantity: i.quantity,
+          })),
+          order._id,
+        );
+        setUpdates["reservation.status"] = "released";
+      } else if (
+        order.reservation.status === "committed" &&
+        order.payment.status !== "succeeded"
+      ) {
+        await restockInventory(
+          session,
+          params.tenantId,
+          order.items.map((i) => ({
+            productId: i.productId,
+            variantId: i.variantId,
+            quantity: i.quantity,
+          })),
+          order._id,
+          params.actorUserId,
+        );
+        setUpdates["reservation.status"] = "released";
+      }
+
+      if (order.payment.status === "pending") {
+        setUpdates["payment.status"] = "cancelled";
+        await rawPayments.updateOne(
+          { tenantId: params.tenantId, orderId: order._id, status: "pending" },
+          { $set: { status: "cancelled", updatedAt: now } },
+          { session },
+        );
+      }
+    }
+
+    await rawOrders.updateOne(
+      { tenantId: params.tenantId, _id: order._id },
+      {
+        $set: setUpdates,
+        $push: {
+          statusHistory: {
+            from: order.status,
+            to: params.nextStatus,
+            at: now,
+            actor: `staff:${params.actorUserId.toHexString()}`,
+            reason: params.reason || `Marked as ${params.nextStatus}`,
+          },
+        } as any,
+      },
+      { session },
+    );
+  });
+
+  await recordAudit({
+    tenantId: params.tenantId,
+    category: "commerce",
+    action: "order.status_updated",
+    outcome: "success",
+    actor: { type: "user", id: params.actorUserId.toHexString() },
+    target: { type: "order", id: order._id.toHexString() },
+    metadata: {
+      orderNumber: order.orderNumber,
+      from: order.status,
+      to: params.nextStatus,
+      reason: params.reason,
+    },
+  });
+
+  return { orderStatus: params.nextStatus };
 }

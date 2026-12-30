@@ -2,7 +2,9 @@
 
 import { resolveStorefrontTenant } from "@/lib/tenant/resolve";
 import { createCheckoutOrder } from "@/features/checkout/service";
+import { getCurrentCustomer } from "@/lib/auth/context";
 import { parseObjectId } from "@/lib/ids";
+import type { CheckoutPaymentMethod } from "@/lib/db/types";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { computeQuote } from "@/features/checkout/pricing";
@@ -78,6 +80,7 @@ export async function submitCheckoutAction(params: {
   phone?: string;
   shippingMethodId: string;
   discountCode?: string;
+  paymentMethod?: CheckoutPaymentMethod;
   items: { productId: string; variantId: string; quantity: number }[];
 }): Promise<{ success: boolean; redirectUrl?: string; error?: string }> {
   try {
@@ -90,6 +93,7 @@ export async function submitCheckoutAction(params: {
     });
 
     const tenant = await resolveStorefrontTenant(params.storeSlug);
+    const customer = await getCurrentCustomer(tenant._id);
     const headerList = await headers();
     const host = headerList.get("host");
     const origin = await getTrustedStoreOrigin(host);
@@ -102,13 +106,16 @@ export async function submitCheckoutAction(params: {
     }));
 
     const returnUrl = `${origin}${storeHref(basePath, "/orders/confirm")}`;
+    const paymentMethod: CheckoutPaymentMethod = params.paymentMethod === "cod" ? "cod" : "online";
 
     const { order, checkoutUrl, accessToken } = await createCheckoutOrder({
       tenantId: tenant._id,
       customerEmail: params.email,
+      customerId: customer?._id,
       items: parsedItems,
       discountCode: params.discountCode,
       shippingMethodId: params.shippingMethodId,
+      paymentMethod,
       shippingAddress: {
         name: params.name,
         line1: params.line1,

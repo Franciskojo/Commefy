@@ -104,7 +104,14 @@ export default async function OrderConfirmationPage({
     }
   }
 
-  const isPaid = order.status === "paid" || order.status === "processing" || order.status === "shipped" || order.status === "delivered";
+  const isCod = order.payment.provider === "cod";
+  const isPaymentSettled = order.payment.status === "succeeded";
+  const isOrderConfirmed =
+    order.status === "paid" ||
+    order.status === "processing" ||
+    order.status === "shipped" ||
+    order.status === "delivered";
+  const showCodPendingHero = isCod && !isPaymentSettled && order.status !== "cancelled";
 
   const statusVariant =
     order.status === "paid" || order.status === "processing"
@@ -117,31 +124,38 @@ export default async function OrderConfirmationPage({
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-8">
-      <ClearCartOnPaid isPaid={isPaid} />
+      <ClearCartOnPaid isPaid={isOrderConfirmed} />
       {/* Status Hero Card */}
       <div className="text-center space-y-3 bg-white p-8 rounded-2xl border border-slate-100 shadow-sm">
-        {isPaid ? (
+        {isOrderConfirmed ? (
           <CheckCircle2 className="w-16 h-16 text-emerald-500 mx-auto" />
         ) : (
           <Clock className="w-16 h-16 text-amber-500 mx-auto" />
         )}
 
         <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">
-          {isPaid ? "Thank You for Your Order!" : "Order Placed — Pending Payment"}
+          {showCodPendingHero
+            ? "Order Confirmed — Pay on Delivery"
+            : isOrderConfirmed
+              ? "Thank You for Your Order!"
+              : "Order Placed — Pending Payment"}
         </h1>
 
         <p className="text-sm text-slate-600 max-w-lg mx-auto">
-          {isPaid
-            ? `Your payment has been successfully verified. A confirmation receipt has been sent to ${order.email}.`
-            : `Your order #${order.orderNumber} is awaiting payment confirmation.`}
+          {showCodPendingHero
+            ? `Your order #${order.orderNumber} is confirmed. Please have ${formatMoney(order.total, order.currency)} ready when your order arrives.${settings?.checkout?.codInstructions?.trim() ? ` ${settings.checkout.codInstructions.trim()}` : ""}`
+            : isOrderConfirmed
+              ? `Your payment has been successfully verified. A confirmation receipt has been sent to ${order.email}.`
+              : `Your order #${order.orderNumber} is awaiting payment confirmation.`}
         </p>
 
-        <div className="pt-2 flex items-center justify-center gap-3">
+        <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
           <span className="text-sm font-semibold text-slate-700">Order #{order.orderNumber}</span>
           <Badge variant={statusVariant}>{order.status.replace("_", " ")}</Badge>
+          {isCod && <Badge variant={isPaymentSettled ? "success" : "info"}>Payment on Delivery</Badge>}
         </div>
 
-        {order.status === "pending_payment" && (
+        {order.status === "pending_payment" && !isCod && (
           <form action={retryPaymentAction} className="pt-4">
             <input type="hidden" name="slug" value={slug} />
             <input type="hidden" name="orderId" value={order._id.toHexString()} />
@@ -160,7 +174,8 @@ export default async function OrderConfirmationPage({
               orderNumber: order.orderNumber,
               customerName: order.shippingAddress.name,
               formattedTotal: formatMoney(order.total, order.currency),
-              isPaid,
+              isPaid: isPaymentSettled,
+              isCod,
               itemCount: order.items.reduce((s, i) => s + i.quantity, 0),
             });
             if (!waReceiptUrl) return null;
@@ -260,7 +275,7 @@ export default async function OrderConfirmationPage({
                 </div>
               )}
               <div className="flex justify-between text-base font-black text-slate-900 pt-3 border-t border-slate-100">
-                <span>Total Paid</span>
+                <span>{isCod && !isPaymentSettled ? "Amount Due on Delivery" : "Total Paid"}</span>
                 <span>{formatMoney(order.total, order.currency)}</span>
               </div>
             </div>

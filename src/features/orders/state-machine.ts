@@ -3,7 +3,7 @@ import type { OrderStatus } from "@/lib/db/types";
 export const VALID_ORDER_TRANSITIONS: Record<OrderStatus, readonly OrderStatus[]> = {
   pending_payment: ["paid", "cancelled"],
   paid: ["processing", "cancelled", "partially_refunded", "refunded"],
-  processing: ["shipped", "cancelled", "partially_refunded", "refunded"],
+  processing: ["shipped", "delivered", "cancelled", "partially_refunded", "refunded"],
   shipped: ["delivered", "partially_refunded", "refunded"],
   delivered: ["partially_refunded", "refunded"],
   partially_refunded: ["partially_refunded", "refunded"],

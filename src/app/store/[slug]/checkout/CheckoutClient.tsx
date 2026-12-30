@@ -9,9 +9,10 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { getQuoteAction, submitCheckoutAction } from "./actions";
-import { ShieldCheck, Lock, AlertCircle, ArrowLeft, ShoppingBag, ChevronDown } from "lucide-react";
+import { ShieldCheck, Lock, AlertCircle, ArrowLeft, ShoppingBag, ChevronDown, CreditCard, Truck } from "lucide-react";
 import Link from "next/link";
 import { swal } from "@/components/ui/sweet-alert";
+import type { CheckoutPaymentMethod } from "@/lib/db/types";
 
 interface ShippingZone {
   id: string;
@@ -31,14 +32,26 @@ export function CheckoutClient({
   storeSlug,
   currency = "USD",
   shippingZones = [],
+  onlinePaymentEnabled = true,
+  allowCashOnDelivery = true,
+  codInstructions = "",
 }: {
   storeSlug: string;
   currency?: string;
   shippingZones?: ShippingZone[];
+  onlinePaymentEnabled?: boolean;
+  allowCashOnDelivery?: boolean;
+  codInstructions?: string;
 }) {
   const router = useRouter();
   const { items } = useCart();
   const { href } = useStorefrontUrl();
+
+  const initialPaymentMethod: CheckoutPaymentMethod = onlinePaymentEnabled
+    ? "online"
+    : allowCashOnDelivery
+      ? "cod"
+      : "online";
 
   // Form states
   const [email, setEmail] = useState("");
@@ -50,6 +63,7 @@ export function CheckoutClient({
   const [country, setCountry] = useState("US");
   const [phone, setPhone] = useState("");
   const [shippingMethodId, setShippingMethodId] = useState("standard");
+  const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>(initialPaymentMethod);
   const [discountCode, setDiscountCode] = useState("");
   const [showMobileSummary, setShowMobileSummary] = useState(false);
 
@@ -154,6 +168,7 @@ export function CheckoutClient({
       country,
       phone,
       shippingMethodId,
+      paymentMethod,
       discountCode: quote?.appliedDiscount ? quote.appliedDiscount.code : undefined,
       items: items.map((i) => ({
         productId: i.productId,
@@ -167,10 +182,13 @@ export function CheckoutClient({
     if (res.success && res.redirectUrl) {
       swal.fire({
         icon: "loading",
-        title: "Order Created!",
-        text: "Redirecting you to secure payment confirmation...",
+        title: paymentMethod === "cod" ? "Order Confirmed!" : "Order Created!",
+        text:
+          paymentMethod === "cod"
+            ? "Opening your order confirmation..."
+            : "Redirecting you to secure payment confirmation...",
       });
-      // Do not clear cart prior to external gateway payment completion; ClearCartOnPaid handles it once paid.
+      // Do not clear cart prior to external gateway payment completion; ClearCartOnPaid handles it once confirmed/paid.
       window.location.href = res.redirectUrl;
     } else {
       const msg = res.error || "Failed to process checkout. Please try again.";
@@ -304,11 +322,17 @@ export function CheckoutClient({
                 helperText="We'll send your order confirmation and tracking details here."
               />
               <Input
-                label="Phone Number (Optional)"
+                label={paymentMethod === "cod" ? "Phone Number *" : "Phone Number (Optional)"}
                 type="tel"
+                required={paymentMethod === "cod"}
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                placeholder="+1 (555) 000-0000"
+                placeholder="+233 24 000 0000"
+                helperText={
+                  paymentMethod === "cod"
+                    ? "Required so our delivery rider can reach you on arrival."
+                    : undefined
+                }
               />
             </CardContent>
           </Card>
@@ -416,6 +440,81 @@ export function CheckoutClient({
               ))}
             </CardContent>
           </Card>
+
+          {/* Payment Method */}
+          <Card>
+            <CardHeader>
+              <CardTitle>4. Payment Method</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {onlinePaymentEnabled && (
+                <label
+                  className={`flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition-all ${
+                    paymentMethod === "online"
+                      ? "border-indigo-600 bg-indigo-50/50 ring-2 ring-indigo-600/20"
+                      : "border-slate-200 hover:border-slate-300"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value="online"
+                    checked={paymentMethod === "online"}
+                    onChange={() => setPaymentMethod("online")}
+                    className="mt-1 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <CreditCard className="w-4 h-4 text-indigo-600 shrink-0" />
+                      <p className="font-semibold text-sm text-slate-900">
+                        Pay Online (Card / Mobile Money)
+                      </p>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1">
+                      Complete payment securely right now with card, bank transfer, or Mobile Money.
+                    </p>
+                  </div>
+                </label>
+              )}
+
+              {allowCashOnDelivery && (
+                <label
+                  className={`flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition-all ${
+                    paymentMethod === "cod"
+                      ? "border-indigo-600 bg-indigo-50/50 ring-2 ring-indigo-600/20"
+                      : "border-slate-200 hover:border-slate-300"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value="cod"
+                    checked={paymentMethod === "cod"}
+                    onChange={() => setPaymentMethod("cod")}
+                    className="mt-1 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <Truck className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <p className="font-semibold text-sm text-slate-900">
+                        Payment on Delivery
+                      </p>
+                    </div>
+                    <p className="text-xs text-slate-500 mt-1">
+                      {codInstructions.trim() ||
+                        "Pay with cash or Mobile Money when your order arrives."}
+                    </p>
+                  </div>
+                </label>
+              )}
+
+              {!onlinePaymentEnabled && !allowCashOnDelivery && (
+                <div className="p-4 rounded-xl border border-amber-200 bg-amber-50 text-xs text-amber-800">
+                  No payment methods are currently enabled for this store. Please contact the store owner.
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </div>
 
         {/* Right: Order Summary */}
@@ -457,7 +556,7 @@ export function CheckoutClient({
                     value={discountCode}
                     onChange={(e) => setDiscountCode(e.target.value)}
                     placeholder="Discount code"
-                    className="flex-1 uppercase rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="flex-1 uppercase rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                   <Button type="button" variant="outline" size="sm" onClick={handleApplyDiscount}>
                     Apply
@@ -501,7 +600,7 @@ export function CheckoutClient({
                 )}
 
                 <div className="flex justify-between text-base font-black text-slate-900 pt-3 border-t border-slate-200">
-                  <span>Total Due</span>
+                  <span>{paymentMethod === "cod" ? "Amount Due on Delivery" : "Total Due"}</span>
                   <span>{formatMoney(quote?.total || 0, currency)}</span>
                 </div>
               </div>
@@ -511,9 +610,18 @@ export function CheckoutClient({
                 type="submit"
                 size="lg"
                 isLoading={isSubmitting || isLoadingQuote}
+                disabled={!onlinePaymentEnabled && !allowCashOnDelivery}
                 className="w-full py-4 text-base font-bold shadow-lg"
               >
-                <Lock className="w-4 h-4 mr-2" /> Pay Now & Complete Order
+                {paymentMethod === "cod" ? (
+                  <>
+                    <Truck className="w-4 h-4 mr-2" /> Place Order (Pay on Delivery)
+                  </>
+                ) : (
+                  <>
+                    <Lock className="w-4 h-4 mr-2" /> Pay Now &amp; Complete Order
+                  </>
+                )}
               </Button>
 
               <div className="text-center text-xs text-slate-500 flex items-center justify-center gap-1.5">

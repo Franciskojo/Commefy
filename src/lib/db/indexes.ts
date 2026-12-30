@@ -233,7 +233,7 @@ export const VALIDATORS: Record<string, Record<string, unknown>> = {
       tenantId: objectId,
       amount: nonNegLong,
       refundedAmount: nonNegLong,
-      provider: { enum: ["mock", "paystack", "stripe"] },
+      provider: { enum: ["mock", "paystack", "stripe", "cod"] },
       status: { enum: ["pending", "succeeded", "failed", "cancelled", "refunded", "partially_refunded"] },
     },
   },
