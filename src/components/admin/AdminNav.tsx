@@ -26,12 +26,20 @@ import {
 interface AdminNavProps {
   tenantSlug: string;
   tenantName: string;
+  logoUrl?: string;
   storefrontUrl: string;
   staffName: string;
   staffRole: string;
 }
 
-export function AdminNav({ tenantSlug, tenantName, storefrontUrl, staffName, staffRole }: AdminNavProps) {
+export function AdminNav({
+  tenantSlug,
+  tenantName,
+  logoUrl,
+  storefrontUrl,
+  staffName,
+  staffRole,
+}: AdminNavProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const pathname = usePathname();
@@ -105,9 +113,18 @@ export function AdminNav({ tenantSlug, tenantName, storefrontUrl, staffName, sta
       {/* Mobile Top App Bar */}
       <div className="lg:hidden sticky top-0 z-40 h-14 bg-slate-900 border-b border-slate-800 px-4 flex items-center justify-between text-white">
         <Link href={`/admin/${tenantSlug}`} className="flex items-center gap-2.5 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-sm shrink-0">
-            <Store className="w-4 h-4 text-white" />
-          </div>
+          {logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={logoUrl}
+              alt={tenantName}
+              className="w-8 h-8 rounded-lg bg-white/95 p-1 object-contain shrink-0"
+            />
+          ) : (
+            <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-sm shrink-0">
+              <Store className="w-4 h-4 text-white" />
+            </div>
+          )}
           <div className="min-w-0">
             <h2 className="text-sm font-bold truncate text-white leading-tight">{tenantName}</h2>
             <span className="text-[10px] uppercase font-mono text-indigo-400 tracking-wider">
@@ -167,11 +184,21 @@ export function AdminNav({ tenantSlug, tenantName, storefrontUrl, staffName, sta
       <aside className="hidden lg:flex w-64 bg-slate-900 text-slate-300 flex-col shrink-0 border-r border-slate-800 h-screen sticky top-0">
         {/* Brand */}
         <div className="p-6 border-b border-slate-800">
-          <Link href={`/admin/${tenantSlug}`} className="block">
-            <h2 className="text-lg font-bold text-white tracking-tight truncate">{tenantName}</h2>
-            <span className="text-xs font-semibold uppercase tracking-wider text-indigo-400 mt-0.5 block">
-              Store Dashboard
-            </span>
+          <Link href={`/admin/${tenantSlug}`} className="flex items-center gap-3 min-w-0">
+            {logoUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={logoUrl}
+                alt={tenantName}
+                className="w-9 h-9 rounded-lg bg-white/95 p-1 object-contain shrink-0"
+              />
+            )}
+            <div className="min-w-0">
+              <h2 className="text-lg font-bold text-white tracking-tight truncate">{tenantName}</h2>
+              <span className="text-xs font-semibold uppercase tracking-wider text-indigo-400 mt-0.5 block">
+                Store Dashboard
+              </span>
+            </div>
           </Link>
 
           <a

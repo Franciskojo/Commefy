@@ -9,6 +9,64 @@ import type { HeroCtaTarget, HeroSettings } from "@/lib/db/types";
 import { toPublicError } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 
+async function resolveUploadedMediaUrl(
+  tenantId: ObjectId,
+  rawUrl: string | null | undefined,
+  mediaIdStr: string | null | undefined,
+): Promise<string> {
+  if (!rawUrl) return "";
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return "";
+
+  if (trimmed.startsWith("media:") || trimmed.startsWith("data:")) {
+    if (!mediaIdStr || !ObjectId.isValid(mediaIdStr)) {
+      return "";
+    }
+    const { tenantDb } = await import("@/lib/db/scoped");
+    const db = await tenantDb(tenantId);
+    const mediaDoc = await db.media.findOne({ _id: new ObjectId(mediaIdStr) });
+    if (!mediaDoc?.url) return "";
+    if (mediaDoc.url.startsWith("https://")) return mediaDoc.url;
+    if (mediaDoc.url.startsWith("data:")) return `/api/media/${mediaDoc._id.toHexString()}`;
+    return "";
+  }
+
+  return trimmed;
+}
+
+export async function saveStoreLogoAction(params: {
+  tenantSlug: string;
+  url: string;
+  mediaId?: string;
+}): Promise<{ success?: boolean; logoUrl?: string; error?: string }> {
+  const tenantsCol = await platformCollection("tenants");
+  const tenant = await tenantsCol.findOne({ slug: params.tenantSlug });
+  if (!tenant) return { error: "Tenant not found" };
+
+  try {
+    const staff = await requireTenantStaff(tenant._id, "store:update");
+    const resolvedLogoUrl = await resolveUploadedMediaUrl(
+      tenant._id,
+      params.url,
+      params.mediaId,
+    );
+
+    await updateStoreBranding({
+      tenantId: tenant._id,
+      actorUserId: staff.user._id,
+      logoUrl: resolvedLogoUrl,
+    });
+
+    revalidatePath(`/admin/${params.tenantSlug}`, "layout");
+    revalidatePath(`/admin/${params.tenantSlug}/settings`);
+    revalidatePath(`/store/${params.tenantSlug}`, "layout");
+
+    return { success: true, logoUrl: resolvedLogoUrl };
+  } catch (err) {
+    return { error: toPublicError(err).body.message };
+  }
+}
+
 export async function updateSettingsAction(formData: FormData) {
   const tenantSlug = formData.get("tenantSlug") as string;
   const tenantsCol = await platformCollection("tenants");
@@ -32,15 +90,7 @@ export async function updateSettingsAction(formData: FormData) {
     if (formData.get("logoSectionPresent") === "1") {
       const rawLogoUrl = formData.get("logoImage[0][url]") as string | null;
       const logoMediaIdStr = formData.get("logoImage[0][mediaId]") as string | null;
-
-      if (rawLogoUrl?.startsWith("media:") && logoMediaIdStr && ObjectId.isValid(logoMediaIdStr)) {
-        const { tenantDb } = await import("@/lib/db/scoped");
-        const db = await tenantDb(tenant._id);
-        const mediaDoc = await db.media.findOne({ _id: new ObjectId(logoMediaIdStr) });
-        logoUrl = mediaDoc?.url || "";
-      } else {
-        logoUrl = rawLogoUrl?.trim() || "";
-      }
+      logoUrl = await resolveUploadedMediaUrl(tenant._id, rawLogoUrl, logoMediaIdStr);
     } else {
       logoUrl = (formData.get("logoUrl") as string | null) ?? undefined;
     }
@@ -50,15 +100,7 @@ export async function updateSettingsAction(formData: FormData) {
     if (formData.get("heroSectionPresent") === "1") {
       const rawHeroImageUrl = formData.get("heroImage[0][url]") as string | null;
       const heroMediaIdStr = formData.get("heroImage[0][mediaId]") as string | null;
-
-      if (rawHeroImageUrl?.startsWith("media:") && heroMediaIdStr && ObjectId.isValid(heroMediaIdStr)) {
-        const { tenantDb } = await import("@/lib/db/scoped");
-        const db = await tenantDb(tenant._id);
-        const mediaDoc = await db.media.findOne({ _id: new ObjectId(heroMediaIdStr) });
-        heroImageUrl = mediaDoc?.url || "";
-      } else {
-        heroImageUrl = rawHeroImageUrl?.trim() || "";
-      }
+      heroImageUrl = await resolveUploadedMediaUrl(tenant._id, rawHeroImageUrl, heroMediaIdStr);
 
       const ctaTargetRaw = formData.get("heroCtaTarget") as string | null;
       const ctaTarget: HeroCtaTarget = (HERO_CTA_TARGETS as readonly string[]).includes(
@@ -113,6 +155,7 @@ export async function updateSettingsAction(formData: FormData) {
       },
     });
 
+    revalidatePath(`/admin/${tenantSlug}`, "layout");
     revalidatePath(`/admin/${tenantSlug}/settings`);
     revalidatePath(`/store/${tenantSlug}`, "layout");
     revalidatePath(`/store/${tenantSlug}/about`);

@@ -6,6 +6,7 @@ import { storeHref } from "@/lib/tenant/urls";
 export function Footer({
   storeName,
   storeSlug,
+  logoUrl,
   basePath,
   platformUrl = "/",
   tagline,
@@ -13,6 +14,7 @@ export function Footer({
 }: {
   storeName: string;
   storeSlug: string;
+  logoUrl?: string;
   basePath?: string;
   platformUrl?: string;
   tagline?: string;
@@ -70,7 +72,17 @@ export function Footer({
       {/* Main Footer Links */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 grid grid-cols-1 md:grid-cols-4 gap-10">
         <div className="space-y-4">
-          <h3 className="text-lg font-bold text-white">{storeName}</h3>
+          <div className="flex items-center gap-2.5">
+            {logoUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={logoUrl}
+                alt={storeName}
+                className="h-9 max-w-[120px] w-auto rounded-lg bg-white/95 p-1 object-contain shrink-0"
+              />
+            )}
+            <h3 className="text-lg font-bold text-white">{storeName}</h3>
+          </div>
           <p className="text-sm text-slate-400">
             {tagline || "Providing quality products with exceptional customer service and secure shopping."}
           </p>

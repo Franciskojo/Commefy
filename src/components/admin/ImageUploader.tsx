@@ -246,7 +246,9 @@ export function ImageUploader({
             return (
               <div
                 key={i}
-                className={`relative group rounded-lg overflow-hidden border border-slate-200 bg-slate-50 ${
+                className={`relative group rounded-lg overflow-hidden border border-slate-200 ${
+                  previewFit === "contain" ? "bg-slate-100" : "bg-slate-50"
+                } ${
                   maxImages === 1 && previewFit !== "contain" ? "aspect-[4/3]" : "aspect-square"
                 }`}
               >
@@ -278,7 +280,7 @@ export function ImageUploader({
                   <button
                     type="button"
                     onClick={() => removeImage(i)}
-                    className="absolute top-1 right-1 rounded-full bg-white/80 backdrop-blur p-0.5 opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-100"
+                    className="absolute top-1 right-1 rounded-full bg-white/90 backdrop-blur p-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity hover:bg-red-100 shadow-sm"
                     aria-label="Remove image"
                   >
                     <X className="w-3.5 h-3.5 text-red-600" />

@@ -12,7 +12,7 @@ import { updateSettingsAction } from "./actions";
 import { Save, Mail, FileText, Palette } from "lucide-react";
 import { SweetForm } from "@/components/ui/sweet-form";
 import { HeroEditorCard } from "@/components/admin/HeroEditorCard";
-import { ImageUploader } from "@/components/admin/ImageUploader";
+import { StoreLogoUploader } from "@/components/admin/StoreLogoUploader";
 
 export default async function TenantAdminSettingsPage({
   params,
@@ -139,34 +139,11 @@ export default async function TenantAdminSettingsPage({
               </div>
             </div>
 
-            <div>
-              <input type="hidden" name="logoSectionPresent" value="1" />
-              <label className="block text-sm font-medium text-slate-700 mb-2">
-                Store Logo
-              </label>
-              <ImageUploader
-                tenantSlug={tenantSlug}
-                fieldName="logoImage"
-                maxImages={1}
-                itemLabel="store logo"
-                badgeLabel="Logo"
-                previewFit="contain"
-                initialImages={
-                  settings?.branding?.logoUrl
-                    ? [
-                        {
-                          url: settings.branding.logoUrl,
-                          mediaId: "",
-                          alt: `${settings?.storeName || tenant.name} logo`,
-                        },
-                      ]
-                    : []
-                }
-              />
-              <p className="mt-1.5 text-xs text-slate-500">
-                Upload your brand logo (PNG, WebP, JPEG, or GIF). Shown in your storefront header.
-              </p>
-            </div>
+            <StoreLogoUploader
+              tenantSlug={tenantSlug}
+              storeName={settings?.storeName || tenant.name}
+              initialLogoUrl={settings?.branding?.logoUrl || ""}
+            />
           </CardContent>
         </Card>
 

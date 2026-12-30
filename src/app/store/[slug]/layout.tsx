@@ -90,6 +90,7 @@ export default async function StorefrontLayout({
           <Footer
             storeName={settings?.storeName || tenant.name}
             storeSlug={slug}
+            logoUrl={settings?.branding?.logoUrl}
             basePath={basePath}
             platformUrl={platformUrl}
             tagline={settings?.tagline}

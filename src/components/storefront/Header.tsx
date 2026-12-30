@@ -36,7 +36,7 @@ export function Header({
         {/* Brand / Logo */}
         <Link href={href("")} className="flex items-center gap-2.5 min-w-0 flex-1 lg:flex-initial">
           {logoUrl ? (
-            <img src={logoUrl} alt={storeName} className="h-9 sm:h-10 w-auto object-contain rounded-md shrink-0" />
+            <img src={logoUrl} alt={storeName} className="h-9 sm:h-10 max-w-[140px] w-auto object-contain rounded-md shrink-0" />
           ) : (
             <div
               className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-white font-bold text-base sm:text-lg shadow-sm shrink-0"

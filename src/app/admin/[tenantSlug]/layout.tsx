@@ -2,6 +2,7 @@ import React from "react";
 import { notFound, redirect } from "next/navigation";
 import { getTenantBySlug } from "@/lib/tenant/resolve";
 import { getStorePublicUrl } from "@/lib/tenant/urls.server";
+import { tenantDb } from "@/lib/db/scoped";
 import { requireTenantStaff } from "@/lib/auth/context";
 import { AdminNav } from "@/components/admin/AdminNav";
 import Link from "next/link";
@@ -55,13 +56,16 @@ export default async function TenantAdminLayout({
     );
   }
 
+  const db = await tenantDb(tenant._id);
+  const settings = await db.storeSettings.findOne({});
   const storefrontUrl = getStorePublicUrl(tenantSlug);
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-slate-50">
       <AdminNav
         tenantSlug={tenantSlug}
-        tenantName={tenant.name}
+        tenantName={settings?.storeName || tenant.name}
+        logoUrl={settings?.branding?.logoUrl || undefined}
         storefrontUrl={storefrontUrl}
         staffName={staff.user.name}
         staffRole={staff.role}
